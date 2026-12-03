@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Configuration page (`Hooks::CONFIG_PAGE` + tab in Setup > General): active describer, maximum file size, excluded entities, excluded MIME types (exact and `type/*` wildcards), and selectable Tesseract OCR languages detected via `tesseract --list-langs`.
+- Console command `plugins:documentaliste:queue-all` to queue existing GLPI documents for analysis (with `--force`, `--entity`, `--limit`, and `--dry-run`, respecting exclusions and skipping already up-to-date descriptions).
+- Dedicated profile rights (`plugin_documentaliste_description` and `plugin_documentaliste_sensitivity`) and a "Documentaliste" tab on GLPI profiles controlling visibility of descriptions, sensitivity levels, and search options.
+
 - `analyzer_version` column: deduplication only reuses results of the current analyzer, outdated results are re-analyzed.
 - Sensitive values (passwords, logins, keys, tokens, IBAN, cards) are redacted before keyword extraction.
 

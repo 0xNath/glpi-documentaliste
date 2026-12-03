@@ -32,10 +32,12 @@
 
 namespace GlpiPlugin\Documentaliste;
 
+use Config as CoreConfig;
 use CronTask;
 use DBConnection;
 use DBmysql;
 use Migration;
+use ProfileRight;
 
 /**
  * Database schema and automatic actions management.
@@ -93,6 +95,10 @@ final class Install
         $migration->addField($table, 'analyzer_version', 'integer', ['value' => 0, 'after' => 'attempts']);
         $migration->addKey($table, 'analyzer_version');
 
+        // Dedicated profile rights (idempotent: only affects profiles missing the right).
+        $migration->addRight(Description::RIGHT_NAME, READ, ['document' => READ]);
+        $migration->addRight(Description::RIGHT_SENSITIVITY, READ, ['config' => READ | UPDATE]);
+
         CronTask::register(
             Description::class,
             Description::CRON_ANALYZE,
@@ -109,6 +115,11 @@ final class Install
     public static function uninstall(Migration $migration): void
     {
         // Automatic actions are unregistered by GLPI itself after uninstall.
+        ProfileRight::deleteProfileRights([
+            Description::RIGHT_NAME,
+            Description::RIGHT_SENSITIVITY,
+        ]);
+        CoreConfig::deleteConfigurationValues(Config::CONTEXT, Config::KEYS);
         $migration->dropTable(Description::getTable());
     }
 }

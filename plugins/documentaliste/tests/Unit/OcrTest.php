@@ -138,6 +138,25 @@ final class OcrTest extends GLPITestCase
         $this->assertSame('too_large', $content->metadata['ocr_status']);
     }
 
+    public function testParseLanguageList(): void
+    {
+        $stdout = "List of available languages in \"/usr/share/tesseract-ocr/5/tessdata/\" (3):\neng\nfra\nosd\nfra\n";
+
+        $this->assertSame(['eng', 'fra', 'osd'], TesseractOcr::parseLanguageList($stdout));
+    }
+
+    public function testGetAvailableLanguagesExcludesOsd(): void
+    {
+        $this->getTesseractOrSkip();
+
+        $languages = TesseractOcr::getAvailableLanguages();
+
+        $this->assertNotEmpty($languages);
+        $this->assertNotContains('osd', $languages);
+        $this->assertContains('eng', $languages);
+        $this->assertNotNull(TesseractOcr::getInstalledVersion());
+    }
+
     private function getTesseractOrSkip(): TesseractOcr
     {
         $ocr = TesseractOcr::detect();

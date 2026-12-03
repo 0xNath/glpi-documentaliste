@@ -54,7 +54,7 @@
                </dd>
             {% endif %}
 
-            {% if detected_types is not empty %}
+            {% if can_view_sensitivity and detected_types is not empty %}
                <dt class="col-sm-3">{{ __('Detected sensitive content', 'documentaliste') }}</dt>
                <dd class="col-sm-9">
                   {% for type in detected_types %}

@@ -43,7 +43,7 @@ final class DocumentListener
 {
     public static function onDocumentAdd(Document $document): void
     {
-        if (self::hasFile($document)) {
+        if (self::hasFile($document) && !Config::isDocumentExcluded($document)) {
             Description::queueDocument($document);
         }
     }
@@ -51,7 +51,7 @@ final class DocumentListener
     public static function onDocumentUpdate(Document $document): void
     {
         // Only re-analyze when the file content actually changed.
-        if (in_array('sha1sum', $document->updates, true) && self::hasFile($document)) {
+        if (in_array('sha1sum', $document->updates, true) && self::hasFile($document) && !Config::isDocumentExcluded($document)) {
             Description::queueDocument($document);
         }
     }

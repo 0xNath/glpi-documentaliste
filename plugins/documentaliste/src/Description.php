@@ -43,6 +43,7 @@ use Safe\Exceptions\JsonException;
 use Session;
 use Throwable;
 
+use function Safe\filesize;
 use function Safe\json_decode;
 
 /**
@@ -87,19 +88,27 @@ class Description extends CommonDBTM
     public const SO_DETECTED    = 97105;
 
     /**
-     * Right used to read descriptions: the GLPI "document" right.
+     * Dedicated rights for viewing descriptions and sensitivity levels.
      *
      * `$rightname` is deliberately NOT redeclared: it is untyped in GLPI 11 and
      * typed `string` in GLPI 12, no declaration compiles on both. Rights are
      * enforced through the can*() methods below instead.
      */
-    public const RIGHT_NAME = 'document';
+    public const RIGHT_NAME = 'plugin_documentaliste_description';
+
+    public const RIGHT_SENSITIVITY = 'plugin_documentaliste_sensitivity';
 
     public static function canView(): bool
     {
         // haveRight() returns bool|int in GLPI 11, bool in GLPI 12: normalize without a
         // cast, which Rector removes as redundant when run against GLPI 12.
         return in_array(Session::haveRight(self::RIGHT_NAME, READ), [true, 1], true);
+    }
+
+    public static function canViewSensitivity(): bool
+    {
+        return self::canView()
+            && in_array(Session::haveRight(self::RIGHT_SENSITIVITY, READ), [true, 1], true);
     }
 
     /**
@@ -220,6 +229,112 @@ class Description extends CommonDBTM
     public static function removeForDocument(int $documents_id): void
     {
         (new self())->deleteByCriteria(['documents_id' => $documents_id]);
+    }
+
+    /**
+     * Queue existing GLPI documents for analysis, respecting configuration exclusions
+     * and skipping documents that are already pending or up to date.
+     *
+     * @return array{
+     *     queued: int,
+     *     skipped_pending: int,
+     *     skipped_up_to_date: int,
+     *     skipped_excluded: int,
+     *     skipped_too_large: int,
+     * }
+     */
+    public static function queueExistingDocuments(
+        bool $force = false,
+        ?int $entity_id = null,
+        ?int $limit = null,
+        bool $dry_run = false,
+    ): array {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $config = Config::getAll();
+        $stats  = [
+            'queued'             => 0,
+            'skipped_pending'    => 0,
+            'skipped_up_to_date' => 0,
+            'skipped_excluded'   => 0,
+            'skipped_too_large'  => 0,
+        ];
+
+        $where = [
+            'is_deleted' => 0,
+            ['filepath' => ['!=', '']],
+            ['sha1sum'  => ['!=', '']],
+        ];
+        if ($entity_id !== null) {
+            $where['entities_id'] = $entity_id;
+        }
+
+        $rows = $DB->request([
+            'SELECT' => ['id', 'entities_id', 'filepath', 'sha1sum', 'mime'],
+            'FROM'   => Document::getTable(),
+            'WHERE'  => $where,
+            'ORDER'  => ['id ASC'],
+        ]);
+
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            if ($limit !== null && $stats['queued'] >= $limit) {
+                break;
+            }
+
+            $documents_id = Fields::int($row, 'id');
+            $doc_entity   = Fields::int($row, 'entities_id');
+            $mime         = Fields::string($row, 'mime');
+            $filepath     = Fields::string($row, 'filepath');
+            $sha1sum      = Fields::string($row, 'sha1sum');
+
+            if (
+                Config::isEntityExcluded($doc_entity, $config[Config::KEY_EXCLUDED_ENTITIES])
+                || Config::isMimeExcluded($mime, $config[Config::KEY_EXCLUDED_MIME_TYPES])
+            ) {
+                $stats['skipped_excluded']++;
+                continue;
+            }
+
+            $full_path = GLPI_DOC_DIR . '/' . $filepath;
+            if (is_file($full_path) && is_readable($full_path) && filesize($full_path) > $config[Config::KEY_MAX_FILE_SIZE]) {
+                $stats['skipped_too_large']++;
+                continue;
+            }
+
+            $existing = self::getForDocument($documents_id);
+            if (!$force && $existing instanceof self) {
+                $status = Fields::string($existing->fields, 'status');
+                if ($status === self::STATUS_PENDING) {
+                    $stats['skipped_pending']++;
+                    continue;
+                }
+
+                if (
+                    in_array($status, [self::STATUS_DONE, self::STATUS_SKIPPED], true)
+                    && Fields::int($existing->fields, 'analyzer_version') >= Analyzer::VERSION
+                    && Fields::string($existing->fields, 'sha1sum') === $sha1sum
+                ) {
+                    $stats['skipped_up_to_date']++;
+                    continue;
+                }
+            }
+
+            if (!$dry_run) {
+                $document = new Document();
+                if ($document->getFromDB($documents_id)) {
+                    self::queueDocument($document);
+                }
+            }
+
+            $stats['queued']++;
+        }
+
+        return $stats;
     }
 
     // ---------------------------------------------------------------------
@@ -391,15 +506,18 @@ class Description extends CommonDBTM
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0): bool
     {
-        if (!$item instanceof Document) {
+        if (!$item instanceof Document || !self::canView()) {
             return false;
         }
 
-        $description = self::getForDocument((int) $item->getID());
+        $description          = self::getForDocument((int) $item->getID());
+        $can_view_sensitivity = self::canViewSensitivity();
+
         TemplateRenderer::getInstance()->display('@documentaliste/description_tab.html.twig', [
-            'description'    => $description,
-            'keywords'       => $description?->getKeywords() ?? [],
-            'detected_types' => $description?->getDetectedTypes() ?? [],
+            'description'          => $description,
+            'keywords'             => $description?->getKeywords() ?? [],
+            'can_view_sensitivity' => $can_view_sensitivity,
+            'detected_types'       => $can_view_sensitivity ? ($description?->getDetectedTypes() ?? []) : [],
         ]);
         return true;
     }
@@ -413,9 +531,13 @@ class Description extends CommonDBTM
      */
     public static function getSearchOptionsForDocument(): array
     {
+        if (!self::canView()) {
+            return [];
+        }
+
         $join = ['jointype' => 'child'];
 
-        return [
+        $options = [
             [
                 'id'            => self::SO_SUMMARY,
                 'table'         => self::getTable(),
@@ -435,15 +557,6 @@ class Description extends CommonDBTM
                 'joinparams'    => $join,
             ],
             [
-                'id'            => self::SO_SENSITIVITY,
-                'table'         => self::getTable(),
-                'field'         => 'sensitivity',
-                'name'          => __('Sensitivity level', 'documentaliste'),
-                'datatype'      => 'number',
-                'massiveaction' => false,
-                'joinparams'    => $join,
-            ],
-            [
                 'id'            => self::SO_STATUS,
                 'table'         => self::getTable(),
                 'field'         => 'status',
@@ -452,7 +565,19 @@ class Description extends CommonDBTM
                 'massiveaction' => false,
                 'joinparams'    => $join,
             ],
-            [
+        ];
+
+        if (self::canViewSensitivity()) {
+            $options[] = [
+                'id'            => self::SO_SENSITIVITY,
+                'table'         => self::getTable(),
+                'field'         => 'sensitivity',
+                'name'          => __('Sensitivity level', 'documentaliste'),
+                'datatype'      => 'number',
+                'massiveaction' => false,
+                'joinparams'    => $join,
+            ];
+            $options[] = [
                 'id'            => self::SO_DETECTED,
                 'table'         => self::getTable(),
                 'field'         => 'detected_types',
@@ -460,8 +585,10 @@ class Description extends CommonDBTM
                 'datatype'      => 'text',
                 'massiveaction' => false,
                 'joinparams'    => $join,
-            ],
-        ];
+            ];
+        }
+
+        return $options;
     }
 
     // ---------------------------------------------------------------------

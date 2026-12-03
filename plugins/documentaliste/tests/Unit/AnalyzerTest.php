@@ -34,7 +34,9 @@ namespace GlpiPlugin\Documentaliste\Tests\Unit;
 
 use Glpi\Tests\GLPITestCase;
 use GlpiPlugin\Documentaliste\Analyzer;
+use GlpiPlugin\Documentaliste\Describer\LocalDescriber;
 use GlpiPlugin\Documentaliste\Description;
+use GlpiPlugin\Documentaliste\Extractor\ExtractorRegistry;
 use GlpiPlugin\Documentaliste\SensitiveContentDetector;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -131,6 +133,36 @@ final class AnalyzerTest extends GLPITestCase
     {
         $this->expectException(RuntimeException::class);
         Analyzer::createDefault()->analyzeFile('/nonexistent/file.txt', 'file.txt', 'text/plain');
+    }
+
+    public function testExcludedMimeIsSkipped(): void
+    {
+        $path     = $this->tmpFile('txt', 'Contenu normal.');
+        $analyzer = new Analyzer(
+            ExtractorRegistry::createDefault([]),
+            new LocalDescriber(new SensitiveContentDetector()),
+            Analyzer::DEFAULT_MAX_FILE_SIZE,
+            [],
+            ['text/*'],
+        );
+
+        $result = $analyzer->analyzeFile($path, 'notes.txt', 'text/plain');
+
+        $this->assertSame(Description::STATUS_SKIPPED, $result->status);
+    }
+
+    public function testOversizedFileIsSkipped(): void
+    {
+        $path     = $this->tmpFile('txt', str_repeat('a', 2048));
+        $analyzer = new Analyzer(
+            ExtractorRegistry::createDefault([]),
+            new LocalDescriber(new SensitiveContentDetector()),
+            1024,
+        );
+
+        $result = $analyzer->analyzeFile($path, 'large.txt', 'text/plain');
+
+        $this->assertSame(Description::STATUS_SKIPPED, $result->status);
     }
 
     private function tmpFile(string $extension, ?string $contents = null): string

@@ -15,12 +15,12 @@
 - OCR local des images avec **Tesseract 5** (captures d'écran, photos de documents) : mots-clés et détection de secrets sur le texte reconnu
 - Garde-fou `NoNetworkEgressTest` : aucune donnée ne sort du serveur
 
-## Jalon 2 : configuration et rattrapage
+## ✅ Jalon 2 : configuration et rattrapage (fait)
 
-- Page de configuration (`Hooks::CONFIG_PAGE`) : describer actif, taille maximale, entités exclues, types exclus
+- Page de configuration (`Hooks::CONFIG_PAGE` + onglet dans Configuration > Générale) : describer actif, taille maximale, entités exclues, types MIME exclus
 - Langues OCR configurables (`tesseract --list-langs`)
-- Commande console `documentaliste:queue-all` pour analyser les documents existants
-- Droits dédiés (voir les descriptions et les niveaux de sensibilité)
+- Commande console `plugins:documentaliste:queue-all` pour analyser les documents existants (préfixe `plugins:documentaliste:` exigé par `CommandLoader` de GLPI 11/12)
+- Droits dédiés (`plugin_documentaliste_description`, `plugin_documentaliste_sensitivity`) et onglet sur les profils (voir les descriptions et les niveaux de sensibilité)
 
 ## Jalon 3 : extraction étendue
 
