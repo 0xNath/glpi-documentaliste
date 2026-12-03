@@ -35,6 +35,7 @@ namespace GlpiPlugin\Documentaliste;
 use CommonDBTM;
 use Document;
 use ITILFollowup;
+use ITILSolution;
 use Safe\Exceptions\FilesystemException;
 use Session;
 use Ticket;
@@ -62,14 +63,38 @@ final class SecretGuard
         'yml', 'yaml', 'eml', 'sql', 'sh', 'ps1', 'bat', 'env',
     ];
 
+    /** One-shot internal bypass used exclusively when an admin approves an ApprovalRequest. */
+    private static bool $bypass = false;
+
+    /**
+     * Execute a callback with SecretGuard temporarily bypassed (one-shot replay after admin approval).
+     *
+     * @template T
+     *
+     * @param callable(): T $callback
+     *
+     * @return T
+     */
+    public static function runBypassed(callable $callback): mixed
+    {
+        $previous     = self::$bypass;
+        self::$bypass = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$bypass = $previous;
+        }
+    }
+
     public static function onPreItemAdd(CommonDBTM $item): void
     {
-        self::guard($item, is_add: true);
+        self::guard($item);
     }
 
     public static function onPreItemUpdate(CommonDBTM $item): void
     {
-        self::guard($item, is_add: false);
+        self::guard($item);
     }
 
     /**
@@ -106,9 +131,9 @@ final class SecretGuard
         );
     }
 
-    private static function guard(CommonDBTM $item, bool $is_add): void
+    private static function guard(CommonDBTM $item): void
     {
-        if (!is_array($item->input)) {
+        if (self::$bypass || !is_array($item->input)) {
             return;
         }
 
@@ -119,8 +144,12 @@ final class SecretGuard
         }
 
         $detected = $item instanceof Document
-            ? ($is_add ? self::detectInSmallAttachment($item->input) : [])
+            ? self::detectInSmallAttachment($item->input)
             : self::detectInItilInput($item, $item->input);
+
+        // Apply admin allowlist (empty by default: all detected categories are denied).
+        $allowed  = Config::getAllowedCategories();
+        $detected = array_values(array_diff($detected, $allowed));
 
         if ($detected === []) {
             return;
@@ -224,7 +253,7 @@ final class SecretGuard
             return (int) $item->input['entities_id'];
         }
 
-        if ($item instanceof ITILFollowup) {
+        if ($item instanceof ITILFollowup || $item instanceof ITILSolution) {
             $itemtype = is_array($item->input)
                 ? Fields::string($item->input, 'itemtype', Fields::string($item->fields, 'itemtype'))
                 : Fields::string($item->fields, 'itemtype');

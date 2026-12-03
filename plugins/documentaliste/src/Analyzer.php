@@ -55,9 +55,10 @@ final readonly class Analyzer
      *
      * 1: initial version; 2: OCR + redaction before keyword extraction;
      * 3: redaction placeholders excluded from keywords;
-     * 4: structured EML email extraction.
+     * 4: structured EML email extraction;
+     * 5: extended credential and GDPR/PII detection.
      */
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     /**
      * @param list<int>    $excluded_entities

@@ -67,12 +67,15 @@ final class Config extends CommonGLPI
 
     public const KEY_OCR_LANGUAGES       = 'ocr_languages';
 
+    public const KEY_ALLOWED_CATEGORIES  = 'allowed_categories';
+
     public const KEYS = [
         self::KEY_DESCRIBER,
         self::KEY_MAX_FILE_SIZE,
         self::KEY_EXCLUDED_ENTITIES,
         self::KEY_EXCLUDED_MIME_TYPES,
         self::KEY_OCR_LANGUAGES,
+        self::KEY_ALLOWED_CATEGORIES,
     ];
 
     public const MIN_FILE_SIZE = 1024;
@@ -86,7 +89,7 @@ final class Config extends CommonGLPI
 
     public static function canUpdate(): bool
     {
-        return in_array(Session::haveRight(CoreConfig::$rightname, UPDATE), [true, 1], true);
+        return in_array(Session::haveRight(CoreConfig::$rightname, UPDATE), [true, UPDATE], true);
     }
 
     public static function getTypeName($nb = 0): string
@@ -122,6 +125,7 @@ final class Config extends CommonGLPI
      *     excluded_entities: list<int>,
      *     excluded_mime_types: list<string>,
      *     ocr_languages: list<string>,
+     *     allowed_categories: list<string>,
      * }
      */
     public static function getAll(): array
@@ -148,12 +152,17 @@ final class Config extends CommonGLPI
             ? self::decodeStringList($raw[self::KEY_OCR_LANGUAGES])
             : TesseractOcr::DEFAULT_LANGUAGES;
 
+        $allowed_categories = self::parseAllowedCategories(
+            self::decodeStringList($raw[self::KEY_ALLOWED_CATEGORIES] ?? null),
+        );
+
         return [
             self::KEY_DESCRIBER           => $describer,
             self::KEY_MAX_FILE_SIZE       => $max_file_size,
             self::KEY_EXCLUDED_ENTITIES   => $excluded_entities,
             self::KEY_EXCLUDED_MIME_TYPES => $excluded_mime_types,
             self::KEY_OCR_LANGUAGES       => $ocr_languages,
+            self::KEY_ALLOWED_CATEGORIES  => $allowed_categories,
         ];
     }
 
@@ -189,6 +198,17 @@ final class Config extends CommonGLPI
     public static function getOcrLanguages(): array
     {
         return self::getAll()[self::KEY_OCR_LANGUAGES];
+    }
+
+    /**
+     * Categories explicitly allowed by the GLPI admin (empty by default: all detected
+     * credentials and GDPR/PII categories are denied under the `block` policy).
+     *
+     * @return list<string>
+     */
+    public static function getAllowedCategories(): array
+    {
+        return self::getAll()[self::KEY_ALLOWED_CATEGORIES];
     }
 
     /**
@@ -257,6 +277,7 @@ final class Config extends CommonGLPI
      *     excluded_entities: list<int>,
      *     excluded_mime_types: list<string>,
      *     ocr_languages: list<string>,
+     *     allowed_categories: list<string>,
      * }
      */
     public static function sanitize(array $input): array
@@ -279,6 +300,7 @@ final class Config extends CommonGLPI
         $excluded_entities   = self::parseEntityIds($input[self::KEY_EXCLUDED_ENTITIES] ?? []);
         $excluded_mime_types = self::parseMimePatterns($input[self::KEY_EXCLUDED_MIME_TYPES] ?? []);
         $ocr_languages       = self::parseLanguageCodes($input[self::KEY_OCR_LANGUAGES] ?? []);
+        $allowed_categories  = self::parseAllowedCategories($input[self::KEY_ALLOWED_CATEGORIES] ?? []);
 
         return [
             self::KEY_DESCRIBER           => $describer,
@@ -286,6 +308,7 @@ final class Config extends CommonGLPI
             self::KEY_EXCLUDED_ENTITIES   => $excluded_entities,
             self::KEY_EXCLUDED_MIME_TYPES => $excluded_mime_types,
             self::KEY_OCR_LANGUAGES       => $ocr_languages,
+            self::KEY_ALLOWED_CATEGORIES  => $allowed_categories,
         ];
     }
 
@@ -308,6 +331,7 @@ final class Config extends CommonGLPI
             self::KEY_EXCLUDED_ENTITIES   => json_encode($clean[self::KEY_EXCLUDED_ENTITIES], JSON_THROW_ON_ERROR),
             self::KEY_EXCLUDED_MIME_TYPES => json_encode($clean[self::KEY_EXCLUDED_MIME_TYPES], JSON_THROW_ON_ERROR),
             self::KEY_OCR_LANGUAGES       => json_encode($clean[self::KEY_OCR_LANGUAGES], JSON_THROW_ON_ERROR),
+            self::KEY_ALLOWED_CATEGORIES  => json_encode($clean[self::KEY_ALLOWED_CATEGORIES], JSON_THROW_ON_ERROR),
         ];
     }
 
@@ -345,6 +369,7 @@ final class Config extends CommonGLPI
             'excluded_mime_text'      => implode("\n", $config[self::KEY_EXCLUDED_MIME_TYPES]),
             'available_ocr_languages' => TesseractOcr::getAvailableLanguages(),
             'tesseract_version'       => TesseractOcr::getInstalledVersion(),
+            'category_labels'         => SensitiveContentDetector::getCategoryLabels(),
         ]);
 
         return true;
@@ -442,6 +467,22 @@ final class Config extends CommonGLPI
         }
 
         return array_values(array_unique($languages));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function parseAllowedCategories(mixed $raw): array
+    {
+        $items = is_array($raw) ? $raw : (is_string($raw) && $raw !== '' ? preg_split('/[\s,]+/', $raw) : []);
+        $valid = [];
+        foreach ($items as $item) {
+            if (is_string($item) && in_array($item, SensitiveContentDetector::ALL_TYPES, true)) {
+                $valid[] = $item;
+            }
+        }
+
+        return array_values(array_unique($valid));
     }
 
     /**

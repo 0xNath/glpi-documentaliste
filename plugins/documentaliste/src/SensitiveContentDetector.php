@@ -38,23 +38,66 @@ use function Safe\preg_replace;
 use function Safe\preg_replace_callback;
 
 /**
- * Fast, local, synchronous detection of sensitive content in a text.
+ * Fast, local, synchronous detection of credentials and GDPR/PII content in text.
  *
- * Designed to be reusable from blocking hooks (e.g. `pre_item_add` on ITILFollowup)
+ * Designed to be reusable from blocking hooks (`pre_item_add` / `pre_item_update`)
  * as well as from the asynchronous analysis. It only returns categories:
  * the matched values must never be stored or logged.
  */
 final class SensitiveContentDetector
 {
-    public const TYPE_PASSWORD    = 'password';
+    // --- Credentials / Secrets (LEVEL_SECRET) ---
 
-    public const TYPE_PRIVATE_KEY = 'private_key';
+    public const TYPE_PASSWORD          = 'password';
 
-    public const TYPE_API_TOKEN   = 'api_token';
+    public const TYPE_PRIVATE_KEY       = 'private_key';
+
+    public const TYPE_API_TOKEN         = 'api_token';
+
+    public const TYPE_CONNECTION_STRING = 'connection_string';
+
+    // --- GDPR / Personal Data (LEVEL_PERSONAL) ---
 
     public const TYPE_IBAN        = 'iban';
 
     public const TYPE_CREDIT_CARD = 'credit_card';
+
+    public const TYPE_NIR         = 'nir';
+
+    public const TYPE_EMAIL       = 'email';
+
+    public const TYPE_PHONE       = 'phone';
+
+    public const TYPE_BIRTH_DATE  = 'birth_date';
+
+    public const SECRET_TYPES = [
+        self::TYPE_PASSWORD,
+        self::TYPE_PRIVATE_KEY,
+        self::TYPE_API_TOKEN,
+        self::TYPE_CONNECTION_STRING,
+    ];
+
+    public const PERSONAL_TYPES = [
+        self::TYPE_IBAN,
+        self::TYPE_CREDIT_CARD,
+        self::TYPE_NIR,
+        self::TYPE_EMAIL,
+        self::TYPE_PHONE,
+        self::TYPE_BIRTH_DATE,
+    ];
+
+    public const ALL_TYPES = [
+        self::TYPE_PASSWORD,
+        self::TYPE_PRIVATE_KEY,
+        self::TYPE_API_TOKEN,
+        self::TYPE_CONNECTION_STRING,
+        self::TYPE_IBAN,
+        self::TYPE_CREDIT_CARD,
+        self::TYPE_NIR,
+        self::TYPE_EMAIL,
+        self::TYPE_PHONE,
+        self::TYPE_BIRTH_DATE,
+    ];
 
     public const LEVEL_NONE     = 0;
 
@@ -72,18 +115,57 @@ final class SensitiveContentDetector
 
     private const PRIVATE_KEY_PATTERN = '/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/';
 
-    private const API_TOKEN_PATTERN = '/\b(?:'
-        . 'AKIA[0-9A-Z]{16}'                    // AWS access key
-        . '|gh[pousr]_[A-Za-z0-9]{36,}'         // GitHub token
-        . '|github_pat_[A-Za-z0-9_]{40,}'       // GitHub fine-grained token
-        . '|glpat-[A-Za-z0-9_-]{20,}'           // GitLab token
-        . '|xox[abpr]-[A-Za-z0-9-]{10,}'        // Slack token
-        . '|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}' // Anthropic / OpenAI keys
+    private const API_TOKEN_PATTERN = '/(?:'
+        . '\bAKIA[0-9A-Z]{16}'                                                    // AWS access key
+        . '|\bgh[pousr]_[A-Za-z0-9]{36,}'                                         // GitHub classic token
+        . '|\bgithub_pat_[A-Za-z0-9_]{40,}'                                       // GitHub fine-grained token
+        . '|\bglpat-[A-Za-z0-9_-]{20,}'                                           // GitLab token
+        . '|\bxox[abpr]-[A-Za-z0-9-]{10,}'                                        // Slack token
+        . '|\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}'                               // Anthropic / OpenAI keys
+        . '|\bAIza[0-9A-Za-z_-]{35}'                                              // Google / GCP API key
+        . '|\bAccountKey=[A-Za-z0-9+\/=]{40,}'                                    // Azure Storage account key
+        . '|\bBearer\s+[A-Za-z0-9._~+\/-]{20,}=*'                                 // Bearer token
+        . '|\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'   // JWT token
         . ')/';
+
+    /** URI with embedded `user:pass@host` credentials (generic scheme regex, no URL literals). */
+    private const CONNECTION_STRING_PATTERN = '/\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\/\s:@]+:[^\/\s@]{3,}@[^\s]+/i';
 
     private const IBAN_PATTERN = '/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/';
 
     private const CARD_PATTERN = '/\b\d(?:[ -]?\d){12,18}\b/';
+
+    /** French Social Security Number (NIR): 15 chars, validated with mod-97 key. */
+    private const NIR_PATTERN = '/\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2]|[2-9]\d)\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}\s?\d{2}\b/i';
+
+    private const EMAIL_PATTERN = '/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/';
+
+    /** International (+XX ...) or French (0[1-9] XX XX XX XX) phone numbers. */
+    private const PHONE_PATTERN = '/(?<!\d)(?:\+\d{1,3}[\s.-]?(?:\(0\)[\s.-]?)?(?:\d[\s.-]?){8,12}\d|\b0[1-9](?:[\s.-]\d{2}){4})\b/';
+
+    /** Explicitly labeled birth date (FR/EN) to avoid false positives on ticket/invoice dates. */
+    private const BIRTH_DATE_PATTERN = '/(?:\b(?:date\s+de\s+naissance|birth\s*date|date\s+of\s+birth|dob)\s*[:=]|\bn[eé]e?\s+le)\s*(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/iu';
+
+    /**
+     * Human-readable labels for all categories (used in configuration UI).
+     *
+     * @return array<string, string>
+     */
+    public static function getCategoryLabels(): array
+    {
+        return [
+            self::TYPE_PASSWORD          => __('Passwords', 'documentaliste'),
+            self::TYPE_PRIVATE_KEY       => __('Private keys', 'documentaliste'),
+            self::TYPE_API_TOKEN         => __('API keys, Bearer and JWT tokens', 'documentaliste'),
+            self::TYPE_CONNECTION_STRING => __('Connection strings with credentials', 'documentaliste'),
+            self::TYPE_IBAN              => __('IBAN bank accounts (GDPR)', 'documentaliste'),
+            self::TYPE_CREDIT_CARD       => __('Credit card numbers (GDPR)', 'documentaliste'),
+            self::TYPE_NIR               => __('French Social Security numbers / NIR (GDPR)', 'documentaliste'),
+            self::TYPE_EMAIL             => __('Email addresses (GDPR)', 'documentaliste'),
+            self::TYPE_PHONE             => __('Phone numbers (GDPR)', 'documentaliste'),
+            self::TYPE_BIRTH_DATE        => __('Birth dates (GDPR)', 'documentaliste'),
+        ];
+    }
 
     /**
      * @return list<string> detected TYPE_* values, without duplicates
@@ -111,12 +193,33 @@ final class SensitiveContentDetector
             $types[] = self::TYPE_API_TOKEN;
         }
 
+        if (preg_match(self::CONNECTION_STRING_PATTERN, $text) === 1) {
+            $types[] = self::TYPE_CONNECTION_STRING;
+        }
+
         if ($this->matchesWithChecksum(self::IBAN_PATTERN, $text, self::isValidIban(...))) {
             $types[] = self::TYPE_IBAN;
         }
 
         if ($this->matchesWithChecksum(self::CARD_PATTERN, $text, self::isValidCardNumber(...))) {
             $types[] = self::TYPE_CREDIT_CARD;
+        }
+
+        if ($this->matchesWithChecksum(self::NIR_PATTERN, $text, self::isValidNir(...))) {
+            $types[] = self::TYPE_NIR;
+        }
+
+        $text_without_dsn = $this->replace(self::CONNECTION_STRING_PATTERN, ' ', $text);
+        if (preg_match(self::EMAIL_PATTERN, $text_without_dsn) === 1) {
+            $types[] = self::TYPE_EMAIL;
+        }
+
+        if (preg_match(self::PHONE_PATTERN, $text) === 1) {
+            $types[] = self::TYPE_PHONE;
+        }
+
+        if (preg_match(self::BIRTH_DATE_PATTERN, $text) === 1) {
+            $types[] = self::TYPE_BIRTH_DATE;
         }
 
         return $types;
@@ -127,8 +230,7 @@ final class SensitiveContentDetector
      */
     public static function getLevel(array $types): int
     {
-        $secrets = [self::TYPE_PASSWORD, self::TYPE_PRIVATE_KEY, self::TYPE_API_TOKEN];
-        if (array_intersect($types, $secrets) !== []) {
+        if (array_intersect($types, self::SECRET_TYPES) !== []) {
             return self::LEVEL_SECRET;
         }
 
@@ -136,10 +238,10 @@ final class SensitiveContentDetector
     }
 
     /**
-     * Replace sensitive values by placeholders, e.g. "Mot de passe : S3cret!" → "[password]".
+     * Replace sensitive values by placeholders, e.g. "Mot de passe : S3cret!" -> "[password]".
      *
      * Must be applied to any text before deriving stored data from it (keywords, and the
-     * future local LLM prompt): otherwise fragments of a secret ("Ete2026Paris" → "paris")
+     * future local LLM prompt): otherwise fragments of a secret ("Ete2026Paris" -> "paris")
      * could end up stored. Login identifiers are redacted too, as they pair with passwords.
      */
     public function redact(string $text): string
@@ -149,12 +251,17 @@ final class SensitiveContentDetector
         }
 
         $text = $this->replace('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/s', '[private_key]', $text);
+        $text = $this->replace(self::CONNECTION_STRING_PATTERN, '[connection_string]', $text);
         $text = $this->replace(self::PASSWORD_PATTERN, '[password]', $text);
         $text = $this->replace(self::LOGIN_PATTERN, '$1 [login]', $text);
         $text = $this->replace(self::API_TOKEN_PATTERN, '[api_token]', $text);
         $text = $this->replaceValid(self::IBAN_PATTERN, '[iban]', $text, self::isValidIban(...));
+        $text = $this->replaceValid(self::CARD_PATTERN, '[credit_card]', $text, self::isValidCardNumber(...));
+        $text = $this->replaceValid(self::NIR_PATTERN, '[nir]', $text, self::isValidNir(...));
+        $text = $this->replace(self::EMAIL_PATTERN, '[email]', $text);
+        $text = $this->replace(self::PHONE_PATTERN, '[phone]', $text);
 
-        return $this->replaceValid(self::CARD_PATTERN, '[credit_card]', $text, self::isValidCardNumber(...));
+        return $this->replace(self::BIRTH_DATE_PATTERN, '[birth_date]', $text);
     }
 
     private function replace(string $pattern, string $replacement, string $subject): string
@@ -206,7 +313,7 @@ final class SensitiveContentDetector
         }
 
         $rearranged = substr($iban, 4) . substr($iban, 0, 4);
-        $numeric = '';
+        $numeric    = '';
         foreach (str_split($rearranged) as $char) {
             $numeric .= ctype_alpha($char) ? (string) (ord($char) - 55) : $char;
         }
@@ -229,7 +336,7 @@ final class SensitiveContentDetector
         }
 
         // Luhn algorithm
-        $sum = 0;
+        $sum    = 0;
         $double = false;
         for ($i = $length - 1; $i >= 0; $i--) {
             $digit = (int) $digits[$i];
@@ -245,5 +352,30 @@ final class SensitiveContentDetector
         }
 
         return $sum % 10 === 0;
+    }
+
+    /**
+     * Validate a 15-character French Social Security Number (NIR) with its mod-97 control key.
+     */
+    public static function isValidNir(string $nir): bool
+    {
+        $clean = strtoupper((string) preg_replace('/\s+/', '', $nir));
+        if (preg_match('/^[12]\d{2}(?:0[1-9]|1[0-2]|[2-9]\d)(?:\d{2}|2[AB])\d{6}\d{2}$/', $clean) !== 1) {
+            return false;
+        }
+
+        $body = str_replace(['2A', '2B'], ['19', '18'], substr($clean, 0, 13));
+        $key  = (int) substr($clean, 13, 2);
+
+        if (!ctype_digit($body) || $key < 1 || $key > 97) {
+            return false;
+        }
+
+        $remainder = 0;
+        foreach (str_split($body, 7) as $chunk) {
+            $remainder = (int) ($remainder . $chunk) % 97;
+        }
+
+        return (97 - $remainder) === $key;
     }
 }

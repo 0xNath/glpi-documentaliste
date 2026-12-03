@@ -50,7 +50,11 @@ use Ticket;
  */
 final class NotificationHandler
 {
-    public const EVENT_SENSITIVE_DOCUMENT = 'documentaliste_sensitive';
+    public const EVENT_SENSITIVE_DOCUMENT  = 'documentaliste_sensitive';
+
+    public const EVENT_APPROVAL_REQUESTED  = 'documentaliste_approval_requested';
+
+    public const EVENT_APPROVAL_DECIDED    = 'documentaliste_approval_decided';
 
     public const TAG_DESCRIPTION = '##document.description##';
 
@@ -70,6 +74,8 @@ final class NotificationHandler
         }
 
         $target->events[self::EVENT_SENSITIVE_DOCUMENT] = __('Sensitive document added', 'documentaliste');
+        $target->events[self::EVENT_APPROVAL_REQUESTED] = __('Sensitive data exception requested', 'documentaliste');
+        $target->events[self::EVENT_APPROVAL_DECIDED]   = __('Sensitive data exception decided', 'documentaliste');
     }
 
     /**
