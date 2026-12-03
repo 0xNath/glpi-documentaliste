@@ -58,24 +58,40 @@ final readonly class Analyzer
      */
     public const VERSION = 3;
 
+    /**
+     * @param list<int>    $excluded_entities
+     * @param list<string> $excluded_mime_types
+     */
     public function __construct(
         private ExtractorRegistry $extractors,
         private DescriberInterface $describer,
         private int $max_file_size = self::DEFAULT_MAX_FILE_SIZE,
+        private array $excluded_entities = [],
+        private array $excluded_mime_types = [],
     ) {}
 
     public static function createDefault(): self
     {
-        // TODO (milestone 4): pick the describer from the plugin configuration
+        $config = Config::getAll();
+
+        // TODO (milestone 4): pick the describer from $config[Config::KEY_DESCRIBER]
         // (local LLM running on the GLPI server only) with LocalDescriber as fallback.
         return new self(
-            ExtractorRegistry::createDefault(),
+            ExtractorRegistry::createDefault($config[Config::KEY_OCR_LANGUAGES]),
             new LocalDescriber(new SensitiveContentDetector()),
+            $config[Config::KEY_MAX_FILE_SIZE],
+            $config[Config::KEY_EXCLUDED_ENTITIES],
+            $config[Config::KEY_EXCLUDED_MIME_TYPES],
         );
     }
 
     public function analyze(Document $document): DescriptionResult
     {
+        $entities_id = Fields::int($document->fields, 'entities_id');
+        if (Config::isEntityExcluded($entities_id, $this->excluded_entities)) {
+            return DescriptionResult::skipped(__('Document entity is excluded from analysis.', 'documentaliste'), $this->describer->getName());
+        }
+
         $filepath = Fields::string($document->fields, 'filepath');
         if ($filepath === '') {
             return DescriptionResult::skipped(__('Document has no file.', 'documentaliste'), $this->describer->getName());
@@ -93,6 +109,10 @@ final readonly class Analyzer
      */
     public function analyzeFile(string $path, string $filename, string $mime): DescriptionResult
     {
+        if (Config::isMimeExcluded($mime, $this->excluded_mime_types)) {
+            return DescriptionResult::skipped(__('File type is excluded from analysis.', 'documentaliste'), $this->describer->getName());
+        }
+
         if (!is_file($path) || !is_readable($path)) {
             throw new RuntimeException('File not found or not readable.');
         }

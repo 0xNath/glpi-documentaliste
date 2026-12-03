@@ -41,12 +41,19 @@ final readonly class ExtractorRegistry
      */
     public function __construct(private array $extractors) {}
 
-    public static function createDefault(): self
+    /**
+     * @param list<string>|null $ocr_languages null = default languages, [] = disable OCR
+     */
+    public static function createDefault(?array $ocr_languages = null): self
     {
+        $ocr = $ocr_languages === []
+            ? null
+            : TesseractOcr::detect($ocr_languages ?? TesseractOcr::DEFAULT_LANGUAGES);
+
         return new self([
             new OfficeXmlExtractor(),
             new SpreadsheetExtractor(),
-            new ImageExtractor(TesseractOcr::detect()),
+            new ImageExtractor($ocr),
             new PlainTextExtractor(),
         ]);
     }

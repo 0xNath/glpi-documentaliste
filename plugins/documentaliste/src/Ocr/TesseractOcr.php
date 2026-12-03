@@ -100,6 +100,56 @@ final readonly class TesseractOcr implements OcrEngineInterface
         return new self($binary, $languages, self::readVersion($binary));
     }
 
+    /**
+     * List all installed OCR language codes (excluding the orientation-only `osd` model).
+     *
+     * @return list<string>
+     */
+    public static function getAvailableLanguages(): array
+    {
+        $binary = self::findBinary();
+        if ($binary === null) {
+            return [];
+        }
+
+        $languages = array_values(array_diff(self::listInstalledLanguages($binary), ['osd']));
+        sort($languages);
+
+        return $languages;
+    }
+
+    /**
+     * Return the installed Tesseract version string, or null if tesseract is not installed.
+     */
+    public static function getInstalledVersion(): ?string
+    {
+        $binary = self::findBinary();
+        if ($binary === null) {
+            return null;
+        }
+
+        return self::readVersion($binary);
+    }
+
+    /**
+     * Parse the stdout of `tesseract --list-langs` into a list of language codes.
+     *
+     * @return list<string>
+     */
+    public static function parseLanguageList(string $stdout): array
+    {
+        $languages = [];
+        foreach (explode("\n", $stdout) as $line) {
+            $line = trim($line);
+            // First line is a header like `List of available languages in "..." (3):`
+            if ($line !== '' && !str_contains($line, ' ')) {
+                $languages[] = $line;
+            }
+        }
+
+        return array_values(array_unique($languages));
+    }
+
     public function getName(): string
     {
         return trim(self::BINARY_NAME . ' ' . $this->version) . ' (' . implode('+', $this->languages) . ')';
@@ -145,16 +195,7 @@ final readonly class TesseractOcr implements OcrEngineInterface
             return [];
         }
 
-        $languages = [];
-        foreach (explode("\n", $stdout) as $line) {
-            $line = trim($line);
-            // First line is a header like `List of available languages in "..." (3):`
-            if ($line !== '' && !str_contains($line, ' ')) {
-                $languages[] = $line;
-            }
-        }
-
-        return $languages;
+        return self::parseLanguageList($stdout);
     }
 
     private static function readVersion(string $binary): string

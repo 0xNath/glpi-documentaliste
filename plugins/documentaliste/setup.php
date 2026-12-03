@@ -31,11 +31,13 @@
  */
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Documentaliste\Config as PluginConfig;
 use GlpiPlugin\Documentaliste\Description;
 use GlpiPlugin\Documentaliste\DocumentListener;
+use GlpiPlugin\Documentaliste\Profile as PluginProfile;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_DOCUMENTALISTE_VERSION', '0.2.0');
+define('PLUGIN_DOCUMENTALISTE_VERSION', '0.3.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -64,8 +66,13 @@ function plugin_init_documentaliste(): void
         Document::class => DocumentListener::onDocumentPurge(...),
     ];
 
-    // "Description" tab on documents.
+    // Configuration page (redirects to the Documentaliste tab in Setup > General).
+    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['documentaliste'] = 'front/config.form.php';
+
+    // "Description" tab on documents, configuration tab on Setup > General, rights tab on profiles.
     Plugin::registerClass(Description::class, ['addtabon' => [Document::class]]);
+    Plugin::registerClass(PluginConfig::class, ['addtabon' => [Config::class]]);
+    Plugin::registerClass(PluginProfile::class, ['addtabon' => [Profile::class]]);
 }
 
 /**
