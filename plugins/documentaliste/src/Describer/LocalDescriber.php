@@ -109,6 +109,7 @@ final readonly class LocalDescriber implements DescriberInterface
                 __('Text document of %1$d word(s).', 'documentaliste'),
                 $words,
             ),
+            ExtractedContent::KIND_EMAIL => $this->buildEmailSummary($meta, $words),
             default => sprintf(
                 __('Text file of %1$d line(s) and %2$d word(s).', 'documentaliste'),
                 (int) ($meta['lines'] ?? 0),
@@ -132,6 +133,23 @@ final readonly class LocalDescriber implements DescriberInterface
             'too_large' => sprintf(__('Image %1$d×%2$d px, too large for OCR.', 'documentaliste'), $width, $height),
             default => sprintf(__('Image %1$d×%2$d px (OCR engine not installed).', 'documentaliste'), $width, $height),
         };
+    }
+
+    /**
+     * @param array<string, int|string> $meta
+     */
+    private function buildEmailSummary(array $meta, int $words): string
+    {
+        $attachments = (int) ($meta['attachments'] ?? 0);
+        if ($attachments > 0) {
+            return sprintf(
+                __('Email of %1$d word(s) and %2$d attachment(s).', 'documentaliste'),
+                $words,
+                $attachments,
+            );
+        }
+
+        return sprintf(__('Email of %1$d word(s).', 'documentaliste'), $words);
     }
 
     /**

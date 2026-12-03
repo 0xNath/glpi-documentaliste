@@ -26,7 +26,7 @@
 
 - PDF : `pdftotext` (poppler) si présent, sinon une bibliothèque PHP (vérifier qu'elle n'entre pas en conflit avec les dépendances du cœur)
 - OCR des PDF scannés : conversion des pages en images (`pdftoppm`), puis Tesseract
-- Courriels `.eml` / `.msg`
+- ✅ Courriels `.eml` (extracteur PHP pur `EmlExtractor`, en-têtes + MIME texte/HTML + compteur de pièces jointes) ; `.msg` reste à faire
 
 ## Jalon 4 : describer IA **local**
 
@@ -36,10 +36,10 @@
 - Texte expurgé des secrets détectés AVANT l'envoi au modèle (protection en profondeur, même en local)
 - Repli automatique sur `LocalDescriber` en cas d'erreur ou si le modèle est absent
 
-## Jalon 5 : notifications
+## ✅ Jalon 5 : notifications (fait)
 
-- Hooks `item_get_events` / `item_get_datas` : balises `##document.description##`, `##document.sensitivity##`
-- Événement « document sensible ajouté » sur Ticket
+- Hooks `Hooks::ITEM_GET_EVENTS` / `Hooks::ITEM_GET_DATA` : balises `##document.description##`, `##document.sensitivity##` et `##document.detected_types##` sur les notifications ITIL
+- Événement `documentaliste_sensitive` (« document sensible ajouté ») déclenché sur `Ticket` lors de l'analyse d'une pièce jointe sensible
 
 ## Jalon 6 : blocage
 

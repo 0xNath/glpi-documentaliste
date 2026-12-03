@@ -47,6 +47,8 @@ final readonly class ExtractedContent
 
     public const KIND_IMAGE        = 'image';
 
+    public const KIND_EMAIL        = 'email';
+
     /**
      * @param self::KIND_* $kind
      * @param array<string, int|string> $metadata e.g. pages, sheets, rows, width, height

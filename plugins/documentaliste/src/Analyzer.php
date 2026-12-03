@@ -54,9 +54,10 @@ final readonly class Analyzer
      * no longer reused by deduplication, and get re-analyzed by the automatic action.
      *
      * 1: initial version; 2: OCR + redaction before keyword extraction;
-     * 3: redaction placeholders excluded from keywords.
+     * 3: redaction placeholders excluded from keywords;
+     * 4: structured EML email extraction.
      */
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     /**
      * @param list<int>    $excluded_entities

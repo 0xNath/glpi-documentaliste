@@ -34,6 +34,7 @@ use Glpi\Plugin\Hooks;
 use GlpiPlugin\Documentaliste\Config as PluginConfig;
 use GlpiPlugin\Documentaliste\Description;
 use GlpiPlugin\Documentaliste\DocumentListener;
+use GlpiPlugin\Documentaliste\NotificationHandler;
 use GlpiPlugin\Documentaliste\Profile as PluginProfile;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -64,6 +65,19 @@ function plugin_init_documentaliste(): void
     ];
     $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['documentaliste'] = [
         Document::class => DocumentListener::onDocumentPurge(...),
+    ];
+
+    // Notifications: expose document tags and raise "sensitive document added" on Ticket.
+    $PLUGIN_HOOKS[Hooks::ITEM_GET_EVENTS]['documentaliste'] = [
+        NotificationTargetTicket::class => NotificationHandler::onGetEvents(...),
+    ];
+    $PLUGIN_HOOKS[Hooks::ITEM_GET_DATA]['documentaliste'] = [
+        NotificationTargetTicket::class  => NotificationHandler::onGetData(...),
+        NotificationTargetChange::class  => NotificationHandler::onGetData(...),
+        NotificationTargetProblem::class => NotificationHandler::onGetData(...),
+    ];
+    $PLUGIN_HOOKS[Description::HOOK_DESCRIBED]['documentaliste'] = [
+        Description::class => NotificationHandler::onDocumentDescribed(...),
     ];
 
     // Configuration page (redirects to the Documentaliste tab in Setup > General).

@@ -1,6 +1,10 @@
 # Documentaliste
 
 [![CI](https://github.com/0xNath/glpi-documentaliste/actions/workflows/ci.yml/badge.svg)](https://github.com/0xNath/glpi-documentaliste/actions/workflows/ci.yml)
+[![GLPI 11 | 12](https://img.shields.io/badge/GLPI-11%20%7C%2012-2f6feb)](plugins/documentaliste/documentaliste.xml)
+[![PHP >= 8.2](https://img.shields.io/badge/PHP-%E2%89%A58.2-777bb4)](plugins/documentaliste/composer.json)
+[![Local-only / No egress](https://img.shields.io/badge/privacy-local--only%20%2F%20no--egress-2da44e)](plugins/documentaliste/tests/Unit/NoNetworkEgressTest.php)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](plugins/documentaliste/LICENSE)
 
 Plugin GLPI 11 et 12 qui décrit automatiquement les pièces jointes (images, Word, Excel, PowerPoint, OpenDocument,
 texte, avec OCR local des images) et stocke une **description synthétique, des mots-clés et les catégories de contenu sensible détectées**
