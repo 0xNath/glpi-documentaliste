@@ -41,11 +41,11 @@
 - Hooks `Hooks::ITEM_GET_EVENTS` / `Hooks::ITEM_GET_DATA` : balises `##document.description##`, `##document.sensitivity##` et `##document.detected_types##` sur les notifications ITIL
 - Événement `documentaliste_sensitive` (« document sensible ajouté ») déclenché sur `Ticket` lors de l'analyse d'une pièce jointe sensible
 
-## Jalon 6 : blocage
+## ✅ Jalon 6 : blocage (fait)
 
-- `pre_item_add` / `pre_item_update` sur `ITILFollowup`, `Ticket`, `TicketTask` : refus et conseil si un secret est détecté
-- Pièces jointes : contrôle synchrone limité (texte léger) dans `pre_item_add` sur `Document`
-- Configuration par entité : avertir seulement ou bloquer
+- `Hooks::PRE_ITEM_ADD` / `Hooks::PRE_ITEM_UPDATE` sur `ITILFollowup`, `Ticket`, `TicketTask` : avertissement (`warn`) ou refus (`block`) avec conseil si un secret est détecté (catégories uniquement, jamais la valeur)
+- Pièces jointes : contrôle synchrone limité aux fichiers texte légers (`<= 64 Ko`) dans `pre_item_add` sur `Document`
+- Configuration par entité (`glpi_plugin_documentaliste_entityconfigs`, onglet « Documentaliste » sur les entités) : `off` / `warn` / `block` avec héritage depuis l'entité parente
 
 ## Points ouverts
 

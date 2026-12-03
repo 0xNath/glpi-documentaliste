@@ -1,0 +1,67 @@
+{#
+ # -------------------------------------------------------------------------
+ # Documentaliste plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # MIT License
+ #
+ # Permission is hereby granted, free of charge, to any person obtaining a copy
+ # of this software and associated documentation files (the "Software"), to deal
+ # in the Software without restriction, including without limitation the rights
+ # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ # copies of the Software, and to permit persons to whom the Software is
+ # furnished to do so, subject to the following conditions:
+ #
+ # The above copyright notice and this permission notice shall be included in all
+ # copies or substantial portions of the Software.
+ #
+ # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ # AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ # SOFTWARE.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2026 by the Documentaliste plugin team.
+ # @license   MIT https://opensource.org/licenses/mit-license.php
+ # -------------------------------------------------------------------------
+ #}
+
+<form method="post" action="{{ action }}" class="card">
+   <div class="card-header">
+      <h3 class="card-title">{{ __('Sensitive content guard', 'documentaliste') }}</h3>
+   </div>
+
+   <div class="card-body">
+      <input type="hidden" name="entities_id" value="{{ entities_id }}">
+      {% if needs_csrf_token %}
+         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+      {% endif %}
+
+      <div class="mb-3 row">
+         <label for="documentaliste-secret-policy" class="col-sm-3 col-form-label">
+            {{ __('Action when sensitive data is pasted', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            <select id="documentaliste-secret-policy" name="secret_policy" class="form-select" {% if not can_edit %}disabled{% endif %}>
+               {% for key, label in policies %}
+                  <option value="{{ key }}" {% if policy == key %}selected{% endif %}>{{ label }}</option>
+               {% endfor %}
+            </select>
+            <div class="form-text">
+               {{ __('Applies synchronously to tickets, followups, tasks and small text attachments. Effective policy: %s', 'documentaliste')|format(effective_label) }}
+            </div>
+         </div>
+      </div>
+   </div>
+
+   {% if can_edit %}
+      <div class="card-footer text-end">
+         <button type="submit" name="update" value="1" class="btn btn-primary">
+            <i class="ti ti-device-floppy me-1"></i>
+            {{ _x('button', 'Save') }}
+         </button>
+      </div>
+   {% endif %}
+</form>

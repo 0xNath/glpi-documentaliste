@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Synchronous sensitive-content guard (`SecretGuard` + `EntityConfig`): `pre_item_add`/`pre_item_update` on `Ticket`, `ITILFollowup`, `TicketTask`, and lightweight text `Document` uploads (<= 64 KiB) with per-entity policy (`off` / `warn` / `block`, inherited from parent entity, configured via the Entity "Documentaliste" tab). Messages only name detected categories and never echo secrets.
 - Pure-PHP `.eml` (`message/rfc822`) email extractor (`EmlExtractor`): parses headers (`Subject`, `From`, `To`, `Date`), MIME parts (`text/plain`, `text/html`, `multipart/*`), and attachment count with bounded depth/size; bumped `Analyzer::VERSION` to 4.
 - GLPI notification integration (`NotificationHandler`): exposes `##document.description##`, `##document.sensitivity##`, and `##document.detected_types##` on ITIL targets (`Ticket`, `Change`, `Problem`), and registers/raises the `documentaliste_sensitive` event on `Ticket` when a sensitive document is analyzed.
 - Configuration page (`Hooks::CONFIG_PAGE` + tab in Setup > General): active describer, maximum file size, excluded entities, excluded MIME types (exact and `type/*` wildcards), and selectable Tesseract OCR languages detected via `tesseract --list-langs`.
