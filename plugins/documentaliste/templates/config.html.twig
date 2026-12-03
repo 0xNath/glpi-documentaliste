@@ -127,6 +127,28 @@
             {% endif %}
          </div>
       </div>
+
+      <div class="mb-3 row">
+         <label class="col-sm-3 col-form-label">
+            {{ __('Allowed sensitive categories', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            <div class="d-flex flex-column gap-1">
+               {% for type, label in category_labels %}
+                  <label class="form-check">
+                     <input class="form-check-input" type="checkbox" name="allowed_categories[]"
+                            value="{{ type }}"
+                            {% if type in config.allowed_categories %}checked{% endif %}
+                            {% if not can_edit %}disabled{% endif %}>
+                     <span class="form-check-label">{{ label }} <code class="text-muted">{{ type }}</code></span>
+                  </label>
+               {% endfor %}
+            </div>
+            <div class="form-text">
+               {{ __('Unchecked categories are denied by default when an entity uses the Block policy. All credentials and GDPR categories remain blocked unless explicitly allowed here.', 'documentaliste') }}
+            </div>
+         </div>
+      </div>
    </div>
 
    {% if can_edit %}

@@ -53,11 +53,23 @@ final class SensitiveContentDetectorTest extends GLPITestCase
         yield 'rsa private key' => ['-----BEGIN RSA PRIVATE KEY-----', [SensitiveContentDetector::TYPE_PRIVATE_KEY]];
         yield 'aws key' => ['key AKIAIOSFODNN7EXAMPLE here', [SensitiveContentDetector::TYPE_API_TOKEN]];
         yield 'github token' => ['ghp_' . str_repeat('a1B2', 9), [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'github fine-grained token' => ['github_pat_' . str_repeat('a1B2_', 9), [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'bearer token' => ['Authorization: Bearer ' . str_repeat('AbCd1234', 4), [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'jwt token' => ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV', [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'gcp key' => ['AIza' . str_repeat('A1b2_', 7), [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'azure account key' => ['AccountKey=' . str_repeat('AbCd1234', 6) . '==', [SensitiveContentDetector::TYPE_API_TOKEN]];
+        yield 'connection string' => ['postgres://admin:S3cretPass@db.internal:5432/glpi', [SensitiveContentDetector::TYPE_CONNECTION_STRING]];
         yield 'valid iban' => ['IBAN FR76 3000 6000 0112 3456 7890 189', [SensitiveContentDetector::TYPE_IBAN]];
         yield 'invalid iban' => ['IBAN FR76 3000 6000 0112 3456 7890 188', []];
         yield 'valid card' => ['CB 4111 1111 1111 1111', [SensitiveContentDetector::TYPE_CREDIT_CARD]];
         yield 'invalid card' => ['N° 4111 1111 1111 1112', []];
-        yield 'phone number is not a card' => ['Tel 01 23 45 67 89', []];
+        yield 'valid nir' => ['NIR 1 85 05 78 006 084 91', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'valid nir corsica' => ['NIR 2 85 05 2A 006 084 82', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'invalid nir' => ['NIR 1 85 05 78 006 084 99', []];
+        yield 'email' => ['Contact jean.dupont@example.org merci', [SensitiveContentDetector::TYPE_EMAIL]];
+        yield 'phone number is phone not card' => ['Tel 01 23 45 67 89', [SensitiveContentDetector::TYPE_PHONE]];
+        yield 'birth date fr' => ['Date de naissance : 15/03/1985', [SensitiveContentDetector::TYPE_BIRTH_DATE]];
+        yield 'birth date en' => ['DOB: 1985-03-15', [SensitiveContentDetector::TYPE_BIRTH_DATE]];
     }
 
     /**
@@ -85,6 +97,18 @@ final class SensitiveContentDetectorTest extends GLPITestCase
             ['MIIEabc'],
         ];
         yield 'token' => ['clé AKIAIOSFODNN7EXAMPLE ok', 'clé [api_token] ok', ['AKIAIOSFODNN7EXAMPLE']];
+        yield 'connection string' => [
+            'DSN postgres://admin:S3cretPass@db.internal:5432/glpi ok',
+            'DSN [connection_string] ok',
+            ['S3cretPass'],
+        ];
+        yield 'valid nir' => ['NIR 1 85 05 78 006 084 91 ok', 'NIR [nir] ok', ['006 084']];
+        yield 'email and phone' => [
+            'Mail alice@example.org tel 06 12 34 56 78',
+            'Mail [email] tel [phone]',
+            ['alice@example.org', '06 12 34 56 78'],
+        ];
+        yield 'birth date' => ['Date de naissance : 15/03/1985.', '[birth_date].', ['15/03/1985']];
         yield 'valid iban only' => [
             'A FR76 3000 6000 0112 3456 7890 189 B FR76 3000 6000 0112 3456 7890 188',
             'A [iban] B FR76 3000 6000 0112 3456 7890 188',

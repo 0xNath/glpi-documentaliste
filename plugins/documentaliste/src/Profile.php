@@ -51,7 +51,7 @@ final class Profile extends CommonGLPI
 
     public static function canUpdate(): bool
     {
-        return in_array(Session::haveRight(CoreProfile::$rightname, UPDATE), [true, 1], true);
+        return in_array(Session::haveRight(CoreProfile::$rightname, UPDATE), [true, UPDATE], true);
     }
 
     public static function getTypeName($nb = 0): string
@@ -88,6 +88,13 @@ final class Profile extends CommonGLPI
                 'label'  => __('Sensitivity levels and detected sensitive content', 'documentaliste'),
                 'rights' => [
                     READ => __('Read'),
+                ],
+            ],
+            [
+                'field'  => ApprovalRequest::RIGHT_NAME,
+                'label'  => __('Approve sensitive data exception requests', 'documentaliste'),
+                'rights' => [
+                    UPDATE => __('Approve', 'documentaliste'),
                 ],
             ],
         ];

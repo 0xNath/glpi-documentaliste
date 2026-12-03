@@ -31,6 +31,7 @@
  */
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Documentaliste\ApprovalRequest;
 use GlpiPlugin\Documentaliste\Config as PluginConfig;
 use GlpiPlugin\Documentaliste\Description;
 use GlpiPlugin\Documentaliste\DocumentListener;
@@ -40,7 +41,7 @@ use GlpiPlugin\Documentaliste\Profile as PluginProfile;
 use GlpiPlugin\Documentaliste\SecretGuard;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_DOCUMENTALISTE_VERSION', '0.4.0');
+define('PLUGIN_DOCUMENTALISTE_VERSION', '0.5.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
@@ -86,23 +87,27 @@ function plugin_init_documentaliste(): void
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_ADD]['documentaliste'] = [
         Ticket::class       => SecretGuard::onPreItemAdd(...),
         ITILFollowup::class => SecretGuard::onPreItemAdd(...),
+        ITILSolution::class => SecretGuard::onPreItemAdd(...),
         TicketTask::class   => SecretGuard::onPreItemAdd(...),
         Document::class     => SecretGuard::onPreItemAdd(...),
     ];
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['documentaliste'] = [
         Ticket::class       => SecretGuard::onPreItemUpdate(...),
         ITILFollowup::class => SecretGuard::onPreItemUpdate(...),
+        ITILSolution::class => SecretGuard::onPreItemUpdate(...),
         TicketTask::class   => SecretGuard::onPreItemUpdate(...),
+        Document::class     => SecretGuard::onPreItemUpdate(...),
     ];
 
     // Configuration page (redirects to the Documentaliste tab in Setup > General).
     $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['documentaliste'] = 'front/config.form.php';
 
-    // "Description" tab on documents, configuration tab on Setup > General, rights tab on profiles, guard policy tab on entities.
+    // Tabs on Document, Config, Profile, Entity, and Ticket (exception approvals).
     Plugin::registerClass(Description::class, ['addtabon' => [Document::class]]);
     Plugin::registerClass(PluginConfig::class, ['addtabon' => [Config::class]]);
     Plugin::registerClass(PluginProfile::class, ['addtabon' => [Profile::class]]);
     Plugin::registerClass(EntityConfig::class, ['addtabon' => [Entity::class]]);
+    Plugin::registerClass(ApprovalRequest::class, ['addtabon' => [Ticket::class]]);
 }
 
 /**

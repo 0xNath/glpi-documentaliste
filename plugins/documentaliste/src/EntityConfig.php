@@ -63,7 +63,7 @@ final class EntityConfig extends CommonDBTM
 
     public static function canUpdate(): bool
     {
-        return in_array(Session::haveRight(Entity::$rightname, UPDATE), [true, 1], true);
+        return in_array(Session::haveRight(Entity::$rightname, UPDATE), [true, UPDATE], true);
     }
 
     public static function getTypeName($nb = 0): string

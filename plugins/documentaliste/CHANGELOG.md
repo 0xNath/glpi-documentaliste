@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Extended `SensitiveContentDetector` with GDPR/PII categories (`nir` with mod-97 + Corsica 2A/2B, `email`, `phone`, labeled `birth_date`) and additional credential types (Bearer/JWT, GCP/Azure keys, `connection_string` `://user:pass@host`); bumped `Analyzer::VERSION` to 5.
+- Admin **Allowed sensitive categories** allowlist in plugin settings (`allowed_categories`, empty by default so all credentials and GDPR/PII categories are denied under `block` policy) and `ITILSolution` coverage in `SecretGuard`.
+- Admin exception / approval workflow (`ApprovalRequest`, `glpi_plugin_documentaliste_approvals`, Ticket tab, `plugin_documentaliste_approve` profile right, `documentaliste_approval_requested` / `documentaliste_approval_decided` notification events): pending payloads are encrypted via `GLPIKey` and wiped immediately upon approval (one-shot replay) or rejection.
 - Synchronous sensitive-content guard (`SecretGuard` + `EntityConfig`): `pre_item_add`/`pre_item_update` on `Ticket`, `ITILFollowup`, `TicketTask`, and lightweight text `Document` uploads (<= 64 KiB) with per-entity policy (`off` / `warn` / `block`, inherited from parent entity, configured via the Entity "Documentaliste" tab). Messages only name detected categories and never echo secrets.
 - Pure-PHP `.eml` (`message/rfc822`) email extractor (`EmlExtractor`): parses headers (`Subject`, `From`, `To`, `Date`), MIME parts (`text/plain`, `text/html`, `multipart/*`), and attachment count with bounded depth/size; bumped `Analyzer::VERSION` to 4.
 - GLPI notification integration (`NotificationHandler`): exposes `##document.description##`, `##document.sensitivity##`, and `##document.detected_types##` on ITIL targets (`Ticket`, `Change`, `Problem`), and registers/raises the `documentaliste_sensitive` event on `Ticket` when a sensitive document is analyzed.

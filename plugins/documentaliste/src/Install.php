@@ -111,9 +111,41 @@ final class Install
             );
         }
 
+        $approval_table = ApprovalRequest::getTable();
+        if (!$DB->tableExists($approval_table)) {
+            $migration->displayMessage(sprintf('Creating table %s', $approval_table));
+            $DB->doQuery(
+                <<<SQL
+                CREATE TABLE `{$approval_table}` (
+                    `id` int {$sign} NOT NULL AUTO_INCREMENT,
+                    `items_id` int {$sign} NOT NULL DEFAULT '0',
+                    `itemtype` varchar(100) NOT NULL DEFAULT 'Ticket',
+                    `entities_id` int {$sign} NOT NULL DEFAULT '0',
+                    `users_id_requester` int {$sign} NOT NULL DEFAULT '0',
+                    `target_itemtype` varchar(100) NOT NULL,
+                    `detected_types` text,
+                    `reason` text,
+                    `status` varchar(20) NOT NULL DEFAULT 'pending',
+                    `users_id_validator` int {$sign} NOT NULL DEFAULT '0',
+                    `decision_comment` text,
+                    `encrypted_payload` mediumtext,
+                    `date_creation` timestamp NULL DEFAULT NULL,
+                    `date_mod` timestamp NULL DEFAULT NULL,
+                    PRIMARY KEY (`id`),
+                    KEY `item` (`itemtype`, `items_id`),
+                    KEY `entities_id` (`entities_id`),
+                    KEY `status` (`status`),
+                    KEY `date_creation` (`date_creation`),
+                    KEY `date_mod` (`date_mod`)
+                ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC
+                SQL,
+            );
+        }
+
         // Dedicated profile rights (idempotent: only affects profiles missing the right).
         $migration->addRight(Description::RIGHT_NAME, READ, ['document' => READ]);
         $migration->addRight(Description::RIGHT_SENSITIVITY, READ, ['config' => READ | UPDATE]);
+        $migration->addRight(ApprovalRequest::RIGHT_NAME, UPDATE, ['config' => READ | UPDATE]);
 
         CronTask::register(
             Description::class,
@@ -134,8 +166,10 @@ final class Install
         ProfileRight::deleteProfileRights([
             Description::RIGHT_NAME,
             Description::RIGHT_SENSITIVITY,
+            ApprovalRequest::RIGHT_NAME,
         ]);
         CoreConfig::deleteConfigurationValues(Config::CONTEXT, Config::KEYS);
+        $migration->dropTable(ApprovalRequest::getTable());
         $migration->dropTable(EntityConfig::getTable());
         $migration->dropTable(Description::getTable());
     }

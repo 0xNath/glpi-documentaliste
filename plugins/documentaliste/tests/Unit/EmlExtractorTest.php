@@ -163,7 +163,8 @@ final class EmlExtractorTest extends GLPITestCase
 
         $this->assertSame(Description::STATUS_DONE, $result->status);
         $this->assertStringContainsString('Email of', $result->summary);
-        $this->assertSame([SensitiveContentDetector::TYPE_PASSWORD], $result->detected_types);
+        $this->assertContains(SensitiveContentDetector::TYPE_PASSWORD, $result->detected_types);
+        $this->assertContains(SensitiveContentDetector::TYPE_EMAIL, $result->detected_types);
         $this->assertSame(SensitiveContentDetector::LEVEL_SECRET, $result->sensitivity);
         $this->assertContains('sauvegarde', $result->keywords);
 

@@ -116,7 +116,10 @@ final class NotificationTest extends DbTestCase
             Description::getSensitivityLabel(SensitiveContentDetector::LEVEL_SECRET),
             $data[NotificationHandler::TAG_SENSITIVITY],
         );
-        $this->assertSame(SensitiveContentDetector::TYPE_PASSWORD, $data[NotificationHandler::TAG_DETECTED_TYPES]);
+        $this->assertStringContainsString(
+            SensitiveContentDetector::TYPE_PASSWORD,
+            (string) $data[NotificationHandler::TAG_DETECTED_TYPES],
+        );
 
         $this->assertArrayHasKey('documents', $data);
         $this->assertIsArray($data['documents']);

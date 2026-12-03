@@ -1,0 +1,146 @@
+{#
+ # -------------------------------------------------------------------------
+ # Documentaliste plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # MIT License
+ #
+ # Permission is hereby granted, free of charge, to any person obtaining a copy
+ # of this software and associated documentation files (the "Software"), to deal
+ # in the Software without restriction, including without limitation the rights
+ # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ # copies of the Software, and to permit persons to whom the Software is
+ # furnished to do so, subject to the following conditions:
+ #
+ # The above copyright notice and this permission notice shall be included in all
+ # copies or substantial portions of the Software.
+ #
+ # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ # AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ # SOFTWARE.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2026 by the Documentaliste plugin team.
+ # @license   MIT https://opensource.org/licenses/mit-license.php
+ # -------------------------------------------------------------------------
+ #}
+
+<div class="card mb-3">
+   <div class="card-header">
+      <h3 class="card-title">{{ __('Sensitive data exception requests', 'documentaliste') }}</h3>
+   </div>
+   <div class="card-body">
+      {% if requests is empty %}
+         <p class="text-muted mb-0">{{ __('No exception requests on this ticket.', 'documentaliste') }}</p>
+      {% else %}
+         <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+               <thead>
+                  <tr>
+                     <th>{{ __('Target', 'documentaliste') }}</th>
+                     <th>{{ __('Detected categories', 'documentaliste') }}</th>
+                     <th>{{ __('Requester', 'documentaliste') }}</th>
+                     <th>{{ __('Reason', 'documentaliste') }}</th>
+                     <th>{{ __('Status', 'documentaliste') }}</th>
+                     <th>{{ __('Actions', 'documentaliste') }}</th>
+                  </tr>
+               </thead>
+               <tbody>
+                  {% for req in requests %}
+                     <tr>
+                        <td>{{ req.target_itemtype }}</td>
+                        <td>
+                           {% for type in req.detected_types %}
+                              <span class="badge bg-orange-lt me-1">{{ type }}</span>
+                           {% endfor %}
+                        </td>
+                        <td>{{ req.requester_name }}</td>
+                        <td>{{ req.reason }}</td>
+                        <td>
+                           <span class="badge {{ req.status == 'approved' ? 'bg-green-lt' : (req.status == 'rejected' ? 'bg-red-lt' : 'bg-yellow-lt') }}">
+                              {{ req.status }}
+                           </span>
+                           {% if req.validator_name is not empty %}
+                              <div class="text-muted small">{{ req.validator_name }}</div>
+                           {% endif %}
+                        </td>
+                        <td>
+                           {% if can_approve and req.status == 'pending' %}
+                              <form method="post" action="{{ action }}" class="d-flex gap-1 align-items-center">
+                                 <input type="hidden" name="id" value="{{ req.id }}">
+                                 {% if needs_csrf_token %}
+                                    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+                                 {% endif %}
+                                 <input type="text" name="decision_comment" class="form-control form-control-sm"
+                                        placeholder="{{ __('Decision comment', 'documentaliste') }}">
+                                 <button type="submit" name="action" value="approve" class="btn btn-sm btn-success">
+                                    {{ __('Approve', 'documentaliste') }}
+                                 </button>
+                                 <button type="submit" name="action" value="reject" class="btn btn-sm btn-danger">
+                                    {{ __('Reject', 'documentaliste') }}
+                                 </button>
+                              </form>
+                           {% elseif req.decision_comment is not empty %}
+                              <span class="text-muted small">{{ req.decision_comment }}</span>
+                           {% endif %}
+                        </td>
+                     </tr>
+                  {% endfor %}
+               </tbody>
+            </table>
+         </div>
+      {% endif %}
+   </div>
+</div>
+
+<form method="post" action="{{ action }}" class="card">
+   <div class="card-header">
+      <h3 class="card-title">{{ __('Request administrator exception', 'documentaliste') }}</h3>
+   </div>
+   <div class="card-body">
+      <input type="hidden" name="action" value="request">
+      <input type="hidden" name="tickets_id" value="{{ tickets_id }}">
+      {% if needs_csrf_token %}
+         <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+      {% endif %}
+
+      <div class="mb-3 row">
+         <label for="documentaliste-target-type" class="col-sm-3 col-form-label">
+            {{ __('Item type', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            <select id="documentaliste-target-type" name="target_itemtype" class="form-select">
+               {% for class_name, label in target_types %}
+                  <option value="{{ class_name }}">{{ label }}</option>
+               {% endfor %}
+            </select>
+         </div>
+      </div>
+
+      <div class="mb-3 row">
+         <label for="documentaliste-payload-content" class="col-sm-3 col-form-label">
+            {{ __('Content (stored encrypted until decision)', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            <textarea id="documentaliste-payload-content" name="content" class="form-control" rows="4" required></textarea>
+         </div>
+      </div>
+
+      <div class="mb-3 row">
+         <label for="documentaliste-exception-reason" class="col-sm-3 col-form-label">
+            {{ __('Justification', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            <input id="documentaliste-exception-reason" type="text" name="reason" class="form-control" required>
+         </div>
+      </div>
+   </div>
+   <div class="card-footer text-end">
+      <button type="submit" class="btn btn-primary">
+         {{ __('Submit for approval', 'documentaliste') }}
+      </button>
+   </div>
+</form>

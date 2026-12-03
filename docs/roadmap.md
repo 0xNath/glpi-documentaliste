@@ -41,11 +41,13 @@
 - Hooks `Hooks::ITEM_GET_EVENTS` / `Hooks::ITEM_GET_DATA` : balises `##document.description##`, `##document.sensitivity##` et `##document.detected_types##` sur les notifications ITIL
 - Événement `documentaliste_sensitive` (« document sensible ajouté ») déclenché sur `Ticket` lors de l'analyse d'une pièce jointe sensible
 
-## ✅ Jalon 6 : blocage (fait)
+## ✅ Jalon 6 : blocage, RGPD et validation admin (fait)
 
-- `Hooks::PRE_ITEM_ADD` / `Hooks::PRE_ITEM_UPDATE` sur `ITILFollowup`, `Ticket`, `TicketTask` : avertissement (`warn`) ou refus (`block`) avec conseil si un secret est détecté (catégories uniquement, jamais la valeur)
-- Pièces jointes : contrôle synchrone limité aux fichiers texte légers (`<= 64 Ko`) dans `pre_item_add` sur `Document`
+- `Hooks::PRE_ITEM_ADD` / `Hooks::PRE_ITEM_UPDATE` sur `ITILFollowup`, `ITILSolution`, `Ticket`, `TicketTask` : avertissement (`warn`) ou refus (`block`) avec conseil si un secret ou une donnée RGPD est détecté (catégories uniquement, jamais la valeur)
+- Détection étendue : identifiants/secrets (mots de passe, clés privées, jetons API/Bearer/JWT/GCP/Azure, chaînes de connexion `://user:pass@host`) et RGPD/PII (IBAN mod-97, CB Luhn, NIR mod-97, e-mail, téléphone, date de naissance) + liste blanche de catégories autorisées dans la configuration du plugin (vide par défaut)
+- Pièces jointes : contrôle synchrone limité aux fichiers texte légers (`<= 64 Ko`) dans `pre_item_add`/`pre_item_update` sur `Document`
 - Configuration par entité (`glpi_plugin_documentaliste_entityconfigs`, onglet « Documentaliste » sur les entités) : `off` / `warn` / `block` avec héritage depuis l'entité parente
+- Workflow de demande d'exception dans le ticket (`glpi_plugin_documentaliste_approvals`, charge utile chiffrée via `GLPIKey` puis effacée dès décision, droit `plugin_documentaliste_approve`, événements de notification `documentaliste_approval_requested` / `documentaliste_approval_decided`)
 
 ## Points ouverts
 
