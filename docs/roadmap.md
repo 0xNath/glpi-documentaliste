@@ -48,6 +48,8 @@
 - Pièces jointes : contrôle synchrone limité aux fichiers texte légers (`<= 64 Ko`) dans `pre_item_add`/`pre_item_update` sur `Document`
 - Configuration par entité (`glpi_plugin_documentaliste_entityconfigs`, onglet « Documentaliste » sur les entités) : `off` / `warn` / `block` avec héritage depuis l'entité parente
 - Workflow de demande d'exception dans le ticket (`glpi_plugin_documentaliste_approvals`, charge utile chiffrée via `GLPIKey` puis effacée dès décision, droit `plugin_documentaliste_approve`, événements de notification `documentaliste_approval_requested` / `documentaliste_approval_decided`)
+- Bouton 1-clic « Caviarder et envoyer » (`redactDisallowed()` → `[REDACTED:<TYPE>]` sur les seules catégories interdites)
+- Tableau de bord de conformité DPO / RSSI (`glpi_plugin_documentaliste_compliance`, `front/compliance.php` + export CSV) : compteurs journaliers agrégés uniquement (zéro valeur brute stockée)
 
 ## Points ouverts
 

@@ -40,7 +40,18 @@ Session::checkLoginUser();
 $action = Fields::string($_POST, 'action');
 $user_id = (int) Session::getLoginUserID();
 
-if ($action === 'request') {
+if ($action === 'redact_submit') {
+    $tickets_id      = Fields::int($_POST, 'tickets_id');
+    $target_itemtype = Fields::string($_POST, 'target_itemtype');
+    $content         = Fields::string($_POST, 'content');
+
+    $ticket = new Ticket();
+    if ($tickets_id > 0 && $ticket->getFromDB($tickets_id) && $ticket->can($tickets_id, READ)) {
+        if (ApprovalRequest::submitRedacted($ticket, $target_itemtype, $content)) {
+            Session::addMessageAfterRedirect(__('Redacted content published on the ticket.', 'documentaliste'));
+        }
+    }
+} elseif ($action === 'request') {
     $tickets_id      = Fields::int($_POST, 'tickets_id');
     $target_itemtype = Fields::string($_POST, 'target_itemtype');
     $content         = Fields::string($_POST, 'content');

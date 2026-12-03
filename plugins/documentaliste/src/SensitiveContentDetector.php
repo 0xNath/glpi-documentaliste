@@ -264,6 +264,63 @@ final class SensitiveContentDetector
         return $this->replace(self::BIRTH_DATE_PATTERN, '[birth_date]', $text);
     }
 
+    /**
+     * Replace only disallowed categories with `[REDACTED:<TYPE>]` placeholders,
+     * leaving categories in `$allowed_categories` untouched.
+     *
+     * Used by the 1-click "Redact & submit" helper on tickets.
+     *
+     * @param list<string> $allowed_categories
+     */
+    public function redactDisallowed(string $text, array $allowed_categories = []): string
+    {
+        if ($text === '') {
+            return '';
+        }
+
+        if (!in_array(self::TYPE_PRIVATE_KEY, $allowed_categories, true)) {
+            $text = $this->replace('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/s', '[REDACTED:PRIVATE_KEY]', $text);
+        }
+
+        if (!in_array(self::TYPE_CONNECTION_STRING, $allowed_categories, true)) {
+            $text = $this->replace(self::CONNECTION_STRING_PATTERN, '[REDACTED:CONNECTION_STRING]', $text);
+        }
+
+        if (!in_array(self::TYPE_PASSWORD, $allowed_categories, true)) {
+            $text = $this->replace(self::PASSWORD_PATTERN, '[REDACTED:PASSWORD]', $text);
+        }
+
+        if (!in_array(self::TYPE_API_TOKEN, $allowed_categories, true)) {
+            $text = $this->replace(self::API_TOKEN_PATTERN, '[REDACTED:API_TOKEN]', $text);
+        }
+
+        if (!in_array(self::TYPE_IBAN, $allowed_categories, true)) {
+            $text = $this->replaceValid(self::IBAN_PATTERN, '[REDACTED:IBAN]', $text, self::isValidIban(...));
+        }
+
+        if (!in_array(self::TYPE_CREDIT_CARD, $allowed_categories, true)) {
+            $text = $this->replaceValid(self::CARD_PATTERN, '[REDACTED:CREDIT_CARD]', $text, self::isValidCardNumber(...));
+        }
+
+        if (!in_array(self::TYPE_NIR, $allowed_categories, true)) {
+            $text = $this->replaceValid(self::NIR_PATTERN, '[REDACTED:NIR]', $text, self::isValidNir(...));
+        }
+
+        if (!in_array(self::TYPE_EMAIL, $allowed_categories, true)) {
+            $text = $this->replace(self::EMAIL_PATTERN, '[REDACTED:EMAIL]', $text);
+        }
+
+        if (!in_array(self::TYPE_PHONE, $allowed_categories, true)) {
+            $text = $this->replace(self::PHONE_PATTERN, '[REDACTED:PHONE]', $text);
+        }
+
+        if (!in_array(self::TYPE_BIRTH_DATE, $allowed_categories, true)) {
+            $text = $this->replace(self::BIRTH_DATE_PATTERN, '[REDACTED:BIRTH_DATE]', $text);
+        }
+
+        return $text;
+    }
+
     private function replace(string $pattern, string $replacement, string $subject): string
     {
         $result = preg_replace($pattern, $replacement, $subject);

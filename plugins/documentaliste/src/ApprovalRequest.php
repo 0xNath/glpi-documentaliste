@@ -207,6 +207,12 @@ final class ApprovalRequest extends CommonDBTM
         ]);
 
         if ($updated) {
+            ComplianceEvent::record(
+                $entities_id,
+                $this->getDetectedTypes(),
+                ComplianceEvent::ACTION_APPROVED,
+                $target_itemtype,
+            );
             $this->raiseDecidedEvent();
         }
 
@@ -231,10 +237,49 @@ final class ApprovalRequest extends CommonDBTM
         ]);
 
         if ($updated) {
+            ComplianceEvent::record(
+                Fields::int($this->fields, 'entities_id'),
+                $this->getDetectedTypes(),
+                ComplianceEvent::ACTION_REJECTED,
+                Fields::string($this->fields, 'target_itemtype'),
+            );
             $this->raiseDecidedEvent();
         }
 
         return $updated;
+    }
+
+    /**
+     * One-click "Redact & submit" helper: replaces only disallowed categories with
+     * `[REDACTED:<TYPE>]` and publishes the target item directly without waiting for approval.
+     */
+    public static function submitRedacted(
+        Ticket $ticket,
+        string $target_itemtype,
+        string $content,
+    ): bool {
+        if (!in_array($target_itemtype, [ITILFollowup::class, ITILSolution::class, TicketTask::class], true)) {
+            return false;
+        }
+
+        $ticket_id = (int) $ticket->getID();
+        if ($ticket_id <= 0 || trim($content) === '') {
+            return false;
+        }
+
+        $detector   = new SensitiveContentDetector();
+        $allowed    = Config::getAllowedCategories();
+        $detected   = $detector->detect(SecretGuard::htmlToPlainText($content));
+        $disallowed = array_values(array_diff($detected, $allowed));
+        $redacted   = $detector->redactDisallowed($content, $allowed);
+
+        $entities_id = Fields::int($ticket->fields, 'entities_id');
+        $created     = self::replayPayload($target_itemtype, $ticket_id, $entities_id, ['content' => $redacted]);
+        if ($created && $disallowed !== []) {
+            ComplianceEvent::record($entities_id, $disallowed, ComplianceEvent::ACTION_REDACTED, $target_itemtype);
+        }
+
+        return $created;
     }
 
     /**

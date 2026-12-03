@@ -156,12 +156,14 @@ final class SecretGuard
         }
 
         if ($policy === EntityConfig::POLICY_BLOCK) {
+            ComplianceEvent::record($entities_id, $detected, ComplianceEvent::ACTION_BLOCKED, $item::class);
             $item->input = false;
             Session::addMessageAfterRedirect(self::buildBlockMessage($detected), false, ERROR);
             return;
         }
 
         if ($policy === EntityConfig::POLICY_WARN) {
+            ComplianceEvent::record($entities_id, $detected, ComplianceEvent::ACTION_WARNED, $item::class);
             Session::addMessageAfterRedirect(self::buildWarningMessage($detected), false, WARNING);
         }
     }
