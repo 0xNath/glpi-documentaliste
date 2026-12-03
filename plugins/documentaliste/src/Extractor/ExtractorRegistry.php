@@ -54,6 +54,7 @@ final readonly class ExtractorRegistry
             new OfficeXmlExtractor(),
             new SpreadsheetExtractor(),
             new ImageExtractor($ocr),
+            new EmlExtractor(),
             new PlainTextExtractor(),
         ]);
     }

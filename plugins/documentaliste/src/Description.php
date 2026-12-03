@@ -189,6 +189,18 @@ class Description extends CommonDBTM
         return $this->decodeList($this->fields['detected_types'] ?? null);
     }
 
+    /**
+     * Human-readable sensitivity level label.
+     */
+    public static function getSensitivityLabel(int $level): string
+    {
+        return match ($level) {
+            SensitiveContentDetector::LEVEL_SECRET   => __('Secret', 'documentaliste'),
+            SensitiveContentDetector::LEVEL_PERSONAL => __('Personal data', 'documentaliste'),
+            default                                  => __('None', 'documentaliste'),
+        };
+    }
+
     // ---------------------------------------------------------------------
     // Queue management
     // ---------------------------------------------------------------------

@@ -41,7 +41,7 @@ final class PlainTextExtractor implements ExtractorInterface
 {
     private const EXTENSIONS = [
         'txt', 'csv', 'tsv', 'log', 'md', 'json', 'xml', 'ini', 'conf', 'cfg',
-        'yml', 'yaml', 'eml', 'sql', 'sh', 'ps1', 'bat', 'env',
+        'yml', 'yaml', 'sql', 'sh', 'ps1', 'bat', 'env',
     ];
 
     /** Max bytes read from the file. */

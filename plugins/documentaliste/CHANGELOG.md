@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Pure-PHP `.eml` (`message/rfc822`) email extractor (`EmlExtractor`): parses headers (`Subject`, `From`, `To`, `Date`), MIME parts (`text/plain`, `text/html`, `multipart/*`), and attachment count with bounded depth/size; bumped `Analyzer::VERSION` to 4.
+- GLPI notification integration (`NotificationHandler`): exposes `##document.description##`, `##document.sensitivity##`, and `##document.detected_types##` on ITIL targets (`Ticket`, `Change`, `Problem`), and registers/raises the `documentaliste_sensitive` event on `Ticket` when a sensitive document is analyzed.
 - Configuration page (`Hooks::CONFIG_PAGE` + tab in Setup > General): active describer, maximum file size, excluded entities, excluded MIME types (exact and `type/*` wildcards), and selectable Tesseract OCR languages detected via `tesseract --list-langs`.
 - Console command `plugins:documentaliste:queue-all` to queue existing GLPI documents for analysis (with `--force`, `--entity`, `--limit`, and `--dry-run`, respecting exclusions and skipping already up-to-date descriptions).
 - Dedicated profile rights (`plugin_documentaliste_description` and `plugin_documentaliste_sensitivity`) and a "Documentaliste" tab on GLPI profiles controlling visibility of descriptions, sensitivity levels, and search options.
