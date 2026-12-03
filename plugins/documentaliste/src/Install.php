@@ -95,6 +95,22 @@ final class Install
         $migration->addField($table, 'analyzer_version', 'integer', ['value' => 0, 'after' => 'attempts']);
         $migration->addKey($table, 'analyzer_version');
 
+        $entity_table = EntityConfig::getTable();
+        if (!$DB->tableExists($entity_table)) {
+            $migration->displayMessage(sprintf('Creating table %s', $entity_table));
+            $DB->doQuery(
+                <<<SQL
+                CREATE TABLE `{$entity_table}` (
+                    `id` int {$sign} NOT NULL AUTO_INCREMENT,
+                    `entities_id` int {$sign} NOT NULL DEFAULT '0',
+                    `secret_policy` varchar(16) NOT NULL DEFAULT 'inherit',
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `entities_id` (`entities_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC
+                SQL,
+            );
+        }
+
         // Dedicated profile rights (idempotent: only affects profiles missing the right).
         $migration->addRight(Description::RIGHT_NAME, READ, ['document' => READ]);
         $migration->addRight(Description::RIGHT_SENSITIVITY, READ, ['config' => READ | UPDATE]);
@@ -120,6 +136,7 @@ final class Install
             Description::RIGHT_SENSITIVITY,
         ]);
         CoreConfig::deleteConfigurationValues(Config::CONTEXT, Config::KEYS);
+        $migration->dropTable(EntityConfig::getTable());
         $migration->dropTable(Description::getTable());
     }
 }
