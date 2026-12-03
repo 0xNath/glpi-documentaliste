@@ -142,6 +142,29 @@ final class Install
             );
         }
 
+        $compliance_table = ComplianceEvent::getTable();
+        if (!$DB->tableExists($compliance_table)) {
+            $migration->displayMessage(sprintf('Creating table %s', $compliance_table));
+            $DB->doQuery(
+                <<<SQL
+                CREATE TABLE `{$compliance_table}` (
+                    `id` int {$sign} NOT NULL AUTO_INCREMENT,
+                    `entities_id` int {$sign} NOT NULL DEFAULT '0',
+                    `category` varchar(40) NOT NULL,
+                    `action` varchar(20) NOT NULL,
+                    `target_itemtype` varchar(100) NOT NULL DEFAULT '',
+                    `event_date` date NOT NULL,
+                    `event_count` int NOT NULL DEFAULT '1',
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `bucket` (`entities_id`, `category`, `action`, `target_itemtype`, `event_date`),
+                    KEY `event_date` (`event_date`),
+                    KEY `category` (`category`),
+                    KEY `action` (`action`)
+                ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation} ROW_FORMAT=DYNAMIC
+                SQL,
+            );
+        }
+
         // Dedicated profile rights (idempotent: only affects profiles missing the right).
         $migration->addRight(Description::RIGHT_NAME, READ, ['document' => READ]);
         $migration->addRight(Description::RIGHT_SENSITIVITY, READ, ['config' => READ | UPDATE]);
@@ -169,6 +192,7 @@ final class Install
             ApprovalRequest::RIGHT_NAME,
         ]);
         CoreConfig::deleteConfigurationValues(Config::CONTEXT, Config::KEYS);
+        $migration->dropTable(ComplianceEvent::getTable());
         $migration->dropTable(ApprovalRequest::getTable());
         $migration->dropTable(EntityConfig::getTable());
         $migration->dropTable(Description::getTable());

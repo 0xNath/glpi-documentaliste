@@ -101,7 +101,6 @@
       <h3 class="card-title">{{ __('Request administrator exception', 'documentaliste') }}</h3>
    </div>
    <div class="card-body">
-      <input type="hidden" name="action" value="request">
       <input type="hidden" name="tickets_id" value="{{ tickets_id }}">
       {% if needs_csrf_token %}
          <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
@@ -131,15 +130,19 @@
 
       <div class="mb-3 row">
          <label for="documentaliste-exception-reason" class="col-sm-3 col-form-label">
-            {{ __('Justification', 'documentaliste') }}
+            {{ __('Justification (for admin approval)', 'documentaliste') }}
          </label>
          <div class="col-sm-9">
-            <input id="documentaliste-exception-reason" type="text" name="reason" class="form-control" required>
+            <input id="documentaliste-exception-reason" type="text" name="reason" class="form-control">
          </div>
       </div>
    </div>
-   <div class="card-footer text-end">
-      <button type="submit" class="btn btn-primary">
+   <div class="card-footer d-flex justify-content-end gap-2">
+      <button type="submit" name="action" value="redact_submit" class="btn btn-outline-primary">
+         <i class="ti ti-eraser me-1"></i>
+         {{ __('Redact & submit', 'documentaliste') }}
+      </button>
+      <button type="submit" name="action" value="request" class="btn btn-primary">
          {{ __('Submit for approval', 'documentaliste') }}
       </button>
    </div>

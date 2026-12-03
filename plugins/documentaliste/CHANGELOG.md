@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- 1-click **"Redact & submit"** (`ApprovalRequest::submitRedacted()` + `SensitiveContentDetector::redactDisallowed()`): lets users publish a redacted version (`[REDACTED:<TYPE>]` for disallowed categories only) directly on the ticket without waiting for admin approval.
+- **DPO / RSSI compliance dashboard** (`ComplianceEvent`, `glpi_plugin_documentaliste_compliance`, `front/compliance.php` + CSV export): privacy-preserving daily aggregated counters by `(entity, category, action, itemtype)` with strictly zero raw secret/PII values stored.
 - Extended `SensitiveContentDetector` with GDPR/PII categories (`nir` with mod-97 + Corsica 2A/2B, `email`, `phone`, labeled `birth_date`) and additional credential types (Bearer/JWT, GCP/Azure keys, `connection_string` `://user:pass@host`); bumped `Analyzer::VERSION` to 5.
 - Admin **Allowed sensitive categories** allowlist in plugin settings (`allowed_categories`, empty by default so all credentials and GDPR/PII categories are denied under `block` policy) and `ITILSolution` coverage in `SecretGuard`.
 - Admin exception / approval workflow (`ApprovalRequest`, `glpi_plugin_documentaliste_approvals`, Ticket tab, `plugin_documentaliste_approve` profile right, `documentaliste_approval_requested` / `documentaliste_approval_decided` notification events): pending payloads are encrypted via `GLPIKey` and wiped immediately upon approval (one-shot replay) or rejection.

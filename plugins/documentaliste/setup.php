@@ -41,7 +41,7 @@ use GlpiPlugin\Documentaliste\Profile as PluginProfile;
 use GlpiPlugin\Documentaliste\SecretGuard;
 
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */
-define('PLUGIN_DOCUMENTALISTE_VERSION', '0.5.0');
+define('PLUGIN_DOCUMENTALISTE_VERSION', '0.6.0');
 
 // Minimal GLPI version, inclusive
 /** @phpstan-ignore theCodingMachineSafe.function (safe to assume this isn't already defined) */

@@ -1,0 +1,116 @@
+{#
+ # -------------------------------------------------------------------------
+ # Documentaliste plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # MIT License
+ #
+ # Permission is hereby granted, free of charge, to any person obtaining a copy
+ # of this software and associated documentation files (the "Software"), to deal
+ # in the Software without restriction, including without limitation the rights
+ # to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ # copies of the Software, and to permit persons to whom the Software is
+ # furnished to do so, subject to the following conditions:
+ #
+ # The above copyright notice and this permission notice shall be included in all
+ # copies or substantial portions of the Software.
+ #
+ # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ # AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ # SOFTWARE.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2026 by the Documentaliste plugin team.
+ # @license   MIT https://opensource.org/licenses/mit-license.php
+ # -------------------------------------------------------------------------
+ #}
+
+<div class="container-fluid py-3">
+   <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="mb-0">{{ __('DPO / RSSI compliance dashboard', 'documentaliste') }}</h2>
+      <a class="btn btn-outline-primary"
+         href="?export=csv&amp;from_date={{ from_date|url_encode }}&amp;to_date={{ to_date|url_encode }}&amp;entities_id={{ entity_id ?? '' }}">
+         <i class="ti ti-download me-1"></i>
+         {{ __('Export CSV', 'documentaliste') }}
+      </a>
+   </div>
+
+   <form method="get" class="card mb-3">
+      <div class="card-body row g-3 align-items-end">
+         <div class="col-md-3">
+            <label for="doc-from" class="form-label">{{ __('From date', 'documentaliste') }}</label>
+            <input id="doc-from" type="date" name="from_date" value="{{ from_date }}" class="form-control">
+         </div>
+         <div class="col-md-3">
+            <label for="doc-to" class="form-label">{{ __('To date', 'documentaliste') }}</label>
+            <input id="doc-to" type="date" name="to_date" value="{{ to_date }}" class="form-control">
+         </div>
+         <div class="col-md-4">
+            <label for="doc-entity" class="form-label">{{ __('Entity', 'documentaliste') }}</label>
+            <select id="doc-entity" name="entities_id" class="form-select">
+               <option value="">{{ __('All entities', 'documentaliste') }}</option>
+               {% for eid, ename in entities %}
+                  <option value="{{ eid }}" {% if entity_id is not null and entity_id == eid %}selected{% endif %}>{{ ename }}</option>
+               {% endfor %}
+            </select>
+         </div>
+         <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">{{ __('Filter', 'documentaliste') }}</button>
+         </div>
+      </div>
+   </form>
+
+   <div class="row row-cards mb-3">
+      {% for action, count in summary.totals_by_action %}
+         <div class="col-sm-6 col-lg">
+            <div class="card card-sm">
+               <div class="card-body">
+                  <div class="text-muted text-uppercase small">{{ action }}</div>
+                  <div class="h2 mb-0">{{ count }}</div>
+               </div>
+            </div>
+         </div>
+      {% endfor %}
+   </div>
+
+   <div class="card">
+      <div class="card-header">
+         <h3 class="card-title">{{ __('Aggregated compliance events (no raw secrets or PII stored)', 'documentaliste') }}</h3>
+      </div>
+      <div class="table-responsive">
+         <table class="table table-vcenter card-table">
+            <thead>
+               <tr>
+                  <th>{{ __('Date', 'documentaliste') }}</th>
+                  <th>{{ __('Entity', 'documentaliste') }}</th>
+                  <th>{{ __('Category', 'documentaliste') }}</th>
+                  <th>{{ __('Action', 'documentaliste') }}</th>
+                  <th>{{ __('Item type', 'documentaliste') }}</th>
+                  <th class="text-end">{{ __('Count', 'documentaliste') }}</th>
+               </tr>
+            </thead>
+            <tbody>
+               {% if summary.rows is empty %}
+                  <tr>
+                     <td colspan="6" class="text-muted text-center">{{ __('No compliance events recorded for this period.', 'documentaliste') }}</td>
+                  </tr>
+               {% else %}
+                  {% for row in summary.rows %}
+                     <tr>
+                        <td>{{ row.event_date }}</td>
+                        <td>{{ row.entity_name }}</td>
+                        <td><span class="badge bg-orange-lt">{{ category_labels[row.category] ?? row.category }}</span></td>
+                        <td><span class="badge bg-secondary-lt">{{ row.action }}</span></td>
+                        <td>{{ row.target_itemtype }}</td>
+                        <td class="text-end fw-bold">{{ row.event_count }}</td>
+                     </tr>
+                  {% endfor %}
+               {% endif %}
+            </tbody>
+         </table>
+      </div>
+   </div>
+</div>
