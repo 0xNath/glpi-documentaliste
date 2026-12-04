@@ -87,6 +87,14 @@ final class OcrTest extends GLPITestCase
         // Redaction placeholders are not keywords.
         $this->assertNotContains('password', $result->keywords);
         $this->assertNotContains('login', $result->keywords);
+
+        // Full redacted OCR text is stored for substring search without leaking secrets or login.
+        $this->assertNotNull($result->extracted_text);
+        $this->assertStringContainsString('Connexion au serveur de fichiers', $result->extracted_text);
+        $this->assertStringContainsString('[password]', $result->extracted_text);
+        $this->assertStringNotContainsString(self::SECRET, $result->extracted_text);
+        $this->assertStringNotContainsString('paris', mb_strtolower($result->extracted_text));
+        $this->assertStringNotContainsString('jdupont', mb_strtolower($result->extracted_text));
     }
 
     public function testImageWithoutOcrEngine(): void
@@ -155,6 +163,10 @@ final class OcrTest extends GLPITestCase
         $this->assertNotContains('osd', $languages);
         $this->assertContains('eng', $languages);
         $this->assertNotNull(TesseractOcr::getInstalledVersion());
+        $binary = TesseractOcr::getBinaryPath();
+        $this->assertNotNull($binary);
+        $this->assertTrue(is_executable($binary));
+        $this->assertNotEmpty(TesseractOcr::getSearchDirs());
     }
 
     private function getTesseractOrSkip(): TesseractOcr

@@ -87,6 +87,8 @@ class Description extends CommonDBTM
 
     public const SO_DETECTED    = 97105;
 
+    public const SO_EXTRACTED_TEXT = 97106;
+
     /**
      * Dedicated rights for viewing descriptions and sensitivity levels.
      *
@@ -221,6 +223,7 @@ class Description extends CommonDBTM
             'status'         => self::STATUS_PENDING,
             'summary'        => null,
             'keywords'       => null,
+            'extracted_text' => null,
             'detected_types' => null,
             'sensitivity'    => SensitiveContentDetector::LEVEL_NONE,
             'describer'      => null,
@@ -441,18 +444,19 @@ class Description extends CommonDBTM
         }
 
         $this->update([
-            'id'             => $this->getID(),
-            'sha1sum'        => $document->fields['sha1sum'] ?? null,
-            'status'         => $result->status,
-            'summary'        => $result->summary,
-            'keywords'       => json_encode($result->keywords, JSON_THROW_ON_ERROR),
-            'detected_types' => json_encode($result->detected_types, JSON_THROW_ON_ERROR),
-            'sensitivity'    => $result->sensitivity,
-            'describer'      => $result->describer,
-            'model'          => $result->model,
+            'id'               => $this->getID(),
+            'sha1sum'          => $document->fields['sha1sum'] ?? null,
+            'status'           => $result->status,
+            'summary'          => $result->summary,
+            'keywords'         => json_encode($result->keywords, JSON_THROW_ON_ERROR),
+            'extracted_text'   => $result->extracted_text,
+            'detected_types'   => json_encode($result->detected_types, JSON_THROW_ON_ERROR),
+            'sensitivity'      => $result->sensitivity,
+            'describer'        => $result->describer,
+            'model'            => $result->model,
             'analyzer_version' => Analyzer::VERSION,
-            'error_message'  => null,
-            'date_analyzed'  => $_SESSION['glpi_currenttime'] ?? date('Y-m-d H:i:s'),
+            'error_message'    => null,
+            'date_analyzed'    => $_SESSION['glpi_currenttime'] ?? date('Y-m-d H:i:s'),
         ]);
 
         if ($this->getFromDB($this->getID())) {
@@ -500,6 +504,7 @@ class Description extends CommonDBTM
             sensitivity: Fields::int($other->fields, 'sensitivity'),
             describer: Fields::string($other->fields, 'describer'),
             model: Fields::nullableString($other->fields, 'model'),
+            extracted_text: Fields::nullableString($other->fields, 'extracted_text'),
         );
     }
 
@@ -528,6 +533,7 @@ class Description extends CommonDBTM
         TemplateRenderer::getInstance()->display('@documentaliste/description_tab.html.twig', [
             'description'          => $description,
             'keywords'             => $description?->getKeywords() ?? [],
+            'extracted_text'       => $description instanceof self ? Fields::nullableString($description->fields, 'extracted_text') : null,
             'can_view_sensitivity' => $can_view_sensitivity,
             'detected_types'       => $can_view_sensitivity ? ($description?->getDetectedTypes() ?? []) : [],
         ]);
@@ -564,6 +570,15 @@ class Description extends CommonDBTM
                 'table'         => self::getTable(),
                 'field'         => 'keywords',
                 'name'          => __('Keywords', 'documentaliste'),
+                'datatype'      => 'text',
+                'massiveaction' => false,
+                'joinparams'    => $join,
+            ],
+            [
+                'id'            => self::SO_EXTRACTED_TEXT,
+                'table'         => self::getTable(),
+                'field'         => 'extracted_text',
+                'name'          => __('Extracted text', 'documentaliste'),
                 'datatype'      => 'text',
                 'massiveaction' => false,
                 'joinparams'    => $join,

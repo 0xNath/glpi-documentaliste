@@ -354,7 +354,8 @@ final class Config extends CommonGLPI
             return false;
         }
 
-        $config = self::getAll();
+        $config           = self::getAll();
+        $tesseract_binary = TesseractOcr::getBinaryPath();
 
         TemplateRenderer::getInstance()->display('@documentaliste/config.html.twig', [
             'action'                  => CoreConfig::getFormURL(),
@@ -362,13 +363,17 @@ final class Config extends CommonGLPI
             'config_class'            => self::class,
             'needs_csrf_token'        => version_compare(GLPI_VERSION, '12.0.0', '<'),
             'can_edit'                => self::canUpdate(),
+            'compliance_url'          => ComplianceEvent::canView() ? ComplianceEvent::getDashboardUrl() : null,
             'config'                  => $config,
             'max_file_size_mb'        => max(1, (int) round($config[self::KEY_MAX_FILE_SIZE] / (1024 * 1024))),
             'describers'              => self::getAvailableDescribers(),
             'entities'                => self::loadEntities(),
             'excluded_mime_text'      => implode("\n", $config[self::KEY_EXCLUDED_MIME_TYPES]),
-            'available_ocr_languages' => TesseractOcr::getAvailableLanguages(),
-            'tesseract_version'       => TesseractOcr::getInstalledVersion(),
+            'tesseract_detected'      => $tesseract_binary !== null,
+            'tesseract_binary'        => $tesseract_binary,
+            'tesseract_search_dirs'   => TesseractOcr::getSearchDirs(),
+            'available_ocr_languages' => $tesseract_binary !== null ? TesseractOcr::getAvailableLanguages() : [],
+            'tesseract_version'       => $tesseract_binary !== null ? TesseractOcr::getInstalledVersion() : null,
             'category_labels'         => SensitiveContentDetector::getCategoryLabels(),
         ]);
 

@@ -49,6 +49,7 @@ final readonly class DescriptionResult
         public int $sensitivity,
         public string $describer,
         public ?string $model = null,
+        public ?string $extracted_text = null,
     ) {}
 
     public static function skipped(string $reason, string $describer): self

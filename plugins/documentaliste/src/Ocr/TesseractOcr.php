@@ -119,6 +119,27 @@ final readonly class TesseractOcr implements OcrEngineInterface
     }
 
     /**
+     * Return the absolute path to the detected `tesseract` binary, or null if not found.
+     */
+    public static function getBinaryPath(): ?string
+    {
+        return self::findBinary();
+    }
+
+    /**
+     * Directories searched when looking for the `tesseract` executable.
+     *
+     * @return list<string>
+     */
+    public static function getSearchDirs(): array
+    {
+        $path_env = getenv('PATH');
+        $dirs     = array_merge(self::DEFAULT_DIRS, is_string($path_env) ? explode(PATH_SEPARATOR, $path_env) : []);
+
+        return array_values(array_filter(array_unique($dirs), static fn(string $dir): bool => $dir !== ''));
+    }
+
+    /**
      * Return the installed Tesseract version string, or null if tesseract is not installed.
      */
     public static function getInstalledVersion(): ?string
@@ -173,11 +194,9 @@ final readonly class TesseractOcr implements OcrEngineInterface
 
     private static function findBinary(): ?string
     {
-        $path_env = getenv('PATH');
-        $dirs = array_merge(self::DEFAULT_DIRS, is_string($path_env) ? explode(PATH_SEPARATOR, $path_env) : []);
-        foreach (array_unique($dirs) as $dir) {
+        foreach (self::getSearchDirs() as $dir) {
             $candidate = rtrim($dir, '/') . '/' . self::BINARY_NAME;
-            if ($dir !== '' && is_file($candidate) && is_executable($candidate)) {
+            if (is_file($candidate) && is_executable($candidate)) {
                 return $candidate;
             }
         }

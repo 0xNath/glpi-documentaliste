@@ -54,6 +54,18 @@
                </dd>
             {% endif %}
 
+            {% if extracted_text is not empty %}
+               <dt class="col-sm-3">{{ __('Extracted text', 'documentaliste') }}</dt>
+               <dd class="col-sm-9">
+                  <details>
+                     <summary class="text-primary" style="cursor: pointer;">
+                        {{ __('Show extracted text (sensitive values redacted)', 'documentaliste') }}
+                     </summary>
+                     <pre class="bg-body-tertiary p-2 rounded mt-2 mb-0 small" style="max-height: 240px; overflow-y: auto; white-space: pre-wrap;">{{ extracted_text }}</pre>
+                  </details>
+               </dd>
+            {% endif %}
+
             {% if can_view_sensitivity and detected_types is not empty %}
                <dt class="col-sm-3">{{ __('Detected sensitive content', 'documentaliste') }}</dt>
                <dd class="col-sm-9">

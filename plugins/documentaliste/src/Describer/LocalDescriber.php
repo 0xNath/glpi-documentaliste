@@ -52,6 +52,9 @@ final readonly class LocalDescriber implements DescriberInterface
 {
     public const NAME = 'local';
 
+    /** Maximum redacted text size stored per document for GLPI full-text search (256 KiB). */
+    public const MAX_EXTRACTED_TEXT_BYTES = 262_144;
+
     private const KEYWORDS_COUNT  = 10;
 
     private const MIN_WORD_LENGTH = 4;
@@ -75,18 +78,35 @@ final readonly class LocalDescriber implements DescriberInterface
     public function describe(ExtractedContent $content, string $filename): DescriptionResult
     {
         $detected = $this->detector->detect($content->text);
+        $redacted = $this->detector->redact($content->text);
 
         return new DescriptionResult(
             status: Description::STATUS_DONE,
             summary: $this->buildSummary($content),
-            // Keywords come from the REDACTED text: no fragment of a secret can be stored.
-            keywords: $this->extractKeywords($this->detector->redact($content->text)),
+            // Keywords and searchable extracted text both come from the REDACTED text:
+            // no secret, password fragment, or personal identifier can ever be stored.
+            keywords: $this->extractKeywords($redacted),
             detected_types: $detected,
             sensitivity: SensitiveContentDetector::getLevel($detected),
             describer: self::NAME,
             // Records the OCR engine used, if any (e.g. "tesseract 5.5.0 (fra+eng)").
             model: isset($content->metadata['ocr']) ? (string) $content->metadata['ocr'] : null,
+            extracted_text: $this->truncateExtractedText($redacted),
         );
+    }
+
+    private function truncateExtractedText(string $redacted): ?string
+    {
+        $trimmed = trim($redacted);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (strlen($trimmed) > self::MAX_EXTRACTED_TEXT_BYTES) {
+            return mb_strcut($trimmed, 0, self::MAX_EXTRACTED_TEXT_BYTES, 'UTF-8');
+        }
+
+        return $trimmed;
     }
 
     private function buildSummary(ExtractedContent $content): string

@@ -67,6 +67,7 @@ final class Install
                     `status` varchar(20) NOT NULL DEFAULT 'pending',
                     `summary` text,
                     `keywords` text,
+                    `extracted_text` mediumtext,
                     `detected_types` text,
                     `sensitivity` tinyint NOT NULL DEFAULT '0',
                     `describer` varchar(100) DEFAULT NULL,
@@ -94,6 +95,7 @@ final class Install
         // Upgrades from 0.1.0 (no-op on fresh installs: addField/addKey skip existing ones).
         $migration->addField($table, 'analyzer_version', 'integer', ['value' => 0, 'after' => 'attempts']);
         $migration->addKey($table, 'analyzer_version');
+        $migration->addField($table, 'extracted_text', 'mediumtext', ['after' => 'keywords']);
 
         $entity_table = EntityConfig::getTable();
         if (!$DB->tableExists($entity_table)) {

@@ -52,6 +52,6 @@ if (Fields::string($_GET, 'export') === 'csv') {
     exit;
 }
 
-Html::header(ComplianceEvent::getTypeName(1), $_SERVER['PHP_SELF'], 'admin');
+Html::header(ComplianceEvent::getTypeName(1), $_SERVER['PHP_SELF'], 'admin', ComplianceEvent::class);
 ComplianceEvent::displayDashboard($from_date, $to_date, $entity_id);
 Html::footer();
