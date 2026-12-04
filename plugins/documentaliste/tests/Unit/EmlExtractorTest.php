@@ -174,6 +174,91 @@ final class EmlExtractorTest extends GLPITestCase
         $this->assertNotContains('notleaked', $result->keywords);
     }
 
+    public function testMultipartAlternativeFallsBackToNestedHtmlWhenPlainIsBlank(): void
+    {
+        $eml = implode("\r\n", [
+            'Subject: =?ISO-8859-1?Q?Facture_n=B0_42?= =?UTF-8?B?IC0gQ2xpZW50?=',
+            'Content-Type: multipart/alternative; boundary="ALT"',
+            '',
+            '--ALT',
+            'Content-Type: text/plain; charset=UTF-8',
+            '',
+            '   ',
+            '--ALT',
+            'Content-Type: multipart/related; boundary="REL"',
+            '',
+            '--REL',
+            'Content-Type: text/html; charset=UTF-8',
+            '',
+            '<html><body><p>Contenu HTML de secours.</p></body></html>',
+            '--REL',
+            'Content-Type: image/png; name="logo.png"',
+            'Content-Disposition: inline; filename="logo.png"',
+            'Content-Transfer-Encoding: base64',
+            '',
+            base64_encode('fake-png-bytes'),
+            '--REL--',
+            '--ALT--',
+        ]);
+
+        $path    = $this->tmpEml($eml);
+        $content = (new EmlExtractor())->extract($path, 'message/rfc822');
+
+        $this->assertStringContainsString('Facture n° 42 - Client', $content->text);
+        $this->assertStringContainsString('Contenu HTML de secours.', $content->text);
+        $this->assertSame(1, $content->metadata['attachments']);
+    }
+
+    public function testMalformedBase64AndQuotedPrintableDoNotFail(): void
+    {
+        $eml = implode("\r\n", [
+            'Subject: =?UNKNOWN-CHARSET?B?Zm9v?= test',
+            'Content-Type: multipart/mixed; boundary="MIX"',
+            '',
+            '--MIX',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            '!!!not-valid-base64!!!',
+            '--MIX',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: quoted-printable',
+            '',
+            'Ligne malformee =ZZ ok.',
+            '--MIX--',
+        ]);
+
+        $path    = $this->tmpEml($eml);
+        $content = (new EmlExtractor())->extract($path, 'message/rfc822');
+
+        $this->assertSame(ExtractedContent::KIND_EMAIL, $content->kind);
+        $this->assertStringContainsString('Ligne malformee =ZZ ok.', $content->text);
+    }
+
+    public function testBoundaryFloodingAndOversizedAttachmentRemainBounded(): void
+    {
+        $parts = [
+            'Subject: Stress test',
+            'Content-Type: multipart/mixed; boundary="B"',
+            '',
+        ];
+        for ($i = 0; $i < 80; $i++) {
+            $parts[] = '--B';
+            $parts[] = 'Content-Type: application/octet-stream; name="bin' . $i . '.dat"';
+            $parts[] = 'Content-Disposition: attachment; filename="bin' . $i . '.dat"';
+            $parts[] = '';
+            $parts[] = str_repeat('A', 1024);
+        }
+
+        $parts[] = '--B--';
+
+        $path    = $this->tmpEml(implode("\r\n", $parts));
+        $content = (new EmlExtractor())->extract($path, 'message/rfc822');
+
+        $this->assertSame(ExtractedContent::KIND_EMAIL, $content->kind);
+        $this->assertLessThanOrEqual(50, $content->metadata['attachments']);
+    }
+
     private function tmpEml(string $contents): string
     {
         $path = GLPI_TMP_DIR . '/' . uniqid('documentaliste_eml_', true) . '.eml';

@@ -60,11 +60,24 @@ final class SensitiveContentDetectorTest extends GLPITestCase
         yield 'azure account key' => ['AccountKey=' . str_repeat('AbCd1234', 6) . '==', [SensitiveContentDetector::TYPE_API_TOKEN]];
         yield 'connection string' => ['postgres://admin:S3cretPass@db.internal:5432/glpi', [SensitiveContentDetector::TYPE_CONNECTION_STRING]];
         yield 'valid iban' => ['IBAN FR76 3000 6000 0112 3456 7890 189', [SensitiveContentDetector::TYPE_IBAN]];
+        yield 'valid iban lowercase dashed' => ['iban fr76-3000-6000-0112-3456-7890-189', [SensitiveContentDetector::TYPE_IBAN]];
         yield 'invalid iban' => ['IBAN FR76 3000 6000 0112 3456 7890 188', []];
+        yield 'invalid iban check digit 99' => ['IBAN FR99 3000 6000 0112 3456 7890 163', []];
+        yield 'iban containing luhn-valid digits is not a card' => ['IBAN FR51 4111 1111 1111 1111 0000 000', [SensitiveContentDetector::TYPE_IBAN]];
         yield 'valid card' => ['CB 4111 1111 1111 1111', [SensitiveContentDetector::TYPE_CREDIT_CARD]];
+        yield 'valid mastercard 2-series' => ['CB 2221 0000 0000 0009', [SensitiveContentDetector::TYPE_CREDIT_CARD]];
+        yield 'valid amex' => ['CB 3782 8224 6310 005', [SensitiveContentDetector::TYPE_CREDIT_CARD]];
         yield 'invalid card' => ['N° 4111 1111 1111 1112', []];
+        yield 'luhn unix ms timestamp is not a card' => ['Timestamp 1733275200009', []];
+        yield 'luhn yyyymmddhhmmss timestamp is not a card' => ['Export 20261204032001', []];
+        yield 'luhn french siret is not a card' => ['SIRET 73282932000074', []];
+        yield 'luhn ticket id is not a card' => ['Ticket #1000000000000008', []];
         yield 'valid nir' => ['NIR 1 85 05 78 006 084 91', [SensitiveContentDetector::TYPE_NIR]];
-        yield 'valid nir corsica' => ['NIR 2 85 05 2A 006 084 82', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'valid nir corsica 2A' => ['NIR 2 85 05 2A 006 084 82', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'valid nir corsica 2B' => ['NIR 1 85 05 2B 006 084 62', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'valid nir corsica 2b dashed' => ['NIR 1-85-05-2b-006-084-62', [SensitiveContentDetector::TYPE_NIR]];
+        yield 'invalid nir corsica 2B key' => ['NIR 1 85 05 2B 006 084 63', []];
+        yield 'invalid nir key 00' => ['NIR 1 85 05 78 006 084 00', []];
         yield 'invalid nir' => ['NIR 1 85 05 78 006 084 99', []];
         yield 'email' => ['Contact jean.dupont@example.org merci', [SensitiveContentDetector::TYPE_EMAIL]];
         yield 'phone number is phone not card' => ['Tel 01 23 45 67 89', [SensitiveContentDetector::TYPE_PHONE]];
@@ -115,7 +128,34 @@ final class SensitiveContentDetectorTest extends GLPITestCase
             ['7890 189'],
         ];
         yield 'card' => ['CB 4111 1111 1111 1111.', 'CB [credit_card].', ['4111']];
+        yield 'overlapping secrets preserve offsets with utf8' => [
+            'Accès : Mot de passe : alice@example.org et DSN postgres://admin:S3cretPass@db.internal:5432/glpi fin.',
+            'Accès : [password] et DSN [connection_string] fin.',
+            ['alice@example.org', 'S3cretPass'],
+        ];
         yield 'harmless text untouched' => ['Imprimante en panne', 'Imprimante en panne', []];
+    }
+
+    public function testRedactDisallowedPreservesAllowedSpansWhenPatternsOverlap(): void
+    {
+        $detector = new SensitiveContentDetector();
+
+        // Allowed connection_string must not have its user@host mangled by the email pattern,
+        // while a standalone email right after it is still redacted.
+        $dsn_text = 'DSN postgres://admin:S3cretPass@db.internal:5432/glpi contact bob@example.org';
+        $redacted = $detector->redactDisallowed($dsn_text, [SensitiveContentDetector::TYPE_CONNECTION_STRING]);
+        $this->assertSame(
+            'DSN postgres://admin:S3cretPass@db.internal:5432/glpi contact [REDACTED:EMAIL]',
+            $redacted,
+        );
+
+        // Allowed IBAN containing Luhn-valid Visa digits must not be partially redacted as credit_card.
+        $iban_text     = 'IBAN FR51 4111 1111 1111 1111 0000 000 CB 4111 1111 1111 1111';
+        $redacted_iban = $detector->redactDisallowed($iban_text, [SensitiveContentDetector::TYPE_IBAN]);
+        $this->assertSame(
+            'IBAN FR51 4111 1111 1111 1111 0000 000 CB [REDACTED:CREDIT_CARD]',
+            $redacted_iban,
+        );
     }
 
     /**

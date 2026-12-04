@@ -115,6 +115,8 @@ final class SensitiveContentDetector
 
     private const PRIVATE_KEY_PATTERN = '/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/';
 
+    private const PRIVATE_KEY_BLOCK_PATTERN = '/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/s';
+
     private const API_TOKEN_PATTERN = '/(?:'
         . '\bAKIA[0-9A-Z]{16}'                                                    // AWS access key
         . '|\bgh[pousr]_[A-Za-z0-9]{36,}'                                         // GitHub classic token
@@ -131,12 +133,24 @@ final class SensitiveContentDetector
     /** URI with embedded `user:pass@host` credentials (generic scheme regex, no URL literals). */
     private const CONNECTION_STRING_PATTERN = '/\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\/\s:@]+:[^\/\s@]{3,}@[^\s]+/i';
 
-    private const IBAN_PATTERN = '/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/';
+    private const IBAN_PATTERN = '/\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,4})?\b/i';
 
     private const CARD_PATTERN = '/\b\d(?:[ -]?\d){12,18}\b/';
 
+    /** Known payment card IIN/BIN prefixes and lengths (reduces Luhn false positives on IDs/timestamps/SIRET). */
+    private const CARD_IIN_PATTERN = '/^(?:'
+        . '4(?:\d{12}|\d{15}|\d{18})'
+        . '|(?:5[1-5]\d{2}|2(?:22[1-9]|2[3-9]\d|[3-6]\d{2}|7[01]\d|720))\d{12}'
+        . '|3[47]\d{13}'
+        . '|(?:6011|65\d{2}|64[4-9]\d)\d{12,15}'
+        . '|35(?:2[89]|[3-8]\d)\d{12,15}'
+        . '|3(?:0[0-5]|[689]\d)\d{11,16}'
+        . '|62\d{14,17}'
+        . '|(?:5018|5020|5038|5893|6304|6759|676[1-3])\d{9,15}'
+        . ')$/';
+
     /** French Social Security Number (NIR): 15 chars, validated with mod-97 key. */
-    private const NIR_PATTERN = '/\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2]|[2-9]\d)\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}\s?\d{2}\b/i';
+    private const NIR_PATTERN = '/\b[12][\s-]?\d{2}[\s-]?(?:0[1-9]|1[0-2]|[2-9]\d)[\s-]?(?:\d{2}|2[AB])[\s-]?\d{3}[\s-]?\d{3}[\s-]?\d{2}\b/i';
 
     private const EMAIL_PATTERN = '/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/';
 
@@ -201,7 +215,8 @@ final class SensitiveContentDetector
             $types[] = self::TYPE_IBAN;
         }
 
-        if ($this->matchesWithChecksum(self::CARD_PATTERN, $text, self::isValidCardNumber(...))) {
+        $text_without_iban = $this->replaceValid(self::IBAN_PATTERN, ' ', $text, self::isValidIban(...));
+        if ($this->matchesWithChecksum(self::CARD_PATTERN, $text_without_iban, self::isValidCardNumber(...))) {
             $types[] = self::TYPE_CREDIT_CARD;
         }
 
@@ -250,18 +265,20 @@ final class SensitiveContentDetector
             return '';
         }
 
-        $text = $this->replace('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/s', '[private_key]', $text);
-        $text = $this->replace(self::CONNECTION_STRING_PATTERN, '[connection_string]', $text);
-        $text = $this->replace(self::PASSWORD_PATTERN, '[password]', $text);
-        $text = $this->replace(self::LOGIN_PATTERN, '$1 [login]', $text);
-        $text = $this->replace(self::API_TOKEN_PATTERN, '[api_token]', $text);
-        $text = $this->replaceValid(self::IBAN_PATTERN, '[iban]', $text, self::isValidIban(...));
-        $text = $this->replaceValid(self::CARD_PATTERN, '[credit_card]', $text, self::isValidCardNumber(...));
-        $text = $this->replaceValid(self::NIR_PATTERN, '[nir]', $text, self::isValidNir(...));
-        $text = $this->replace(self::EMAIL_PATTERN, '[email]', $text);
-        $text = $this->replace(self::PHONE_PATTERN, '[phone]', $text);
+        $spans = [];
+        $this->collectSpans($spans, self::PRIVATE_KEY_BLOCK_PATTERN, $text, '[private_key]');
+        $this->collectSpans($spans, self::CONNECTION_STRING_PATTERN, $text, '[connection_string]');
+        $this->collectSpans($spans, self::PASSWORD_PATTERN, $text, '[password]');
+        $this->collectLoginSpans($spans, $text);
+        $this->collectSpans($spans, self::API_TOKEN_PATTERN, $text, '[api_token]');
+        $this->collectSpans($spans, self::IBAN_PATTERN, $text, '[iban]', self::isValidIban(...));
+        $this->collectSpans($spans, self::NIR_PATTERN, $text, '[nir]', self::isValidNir(...));
+        $this->collectSpans($spans, self::CARD_PATTERN, $text, '[credit_card]', self::isValidCardNumber(...));
+        $this->collectSpans($spans, self::EMAIL_PATTERN, $text, '[email]');
+        $this->collectSpans($spans, self::PHONE_PATTERN, $text, '[phone]');
+        $this->collectSpans($spans, self::BIRTH_DATE_PATTERN, $text, '[birth_date]');
 
-        return $this->replace(self::BIRTH_DATE_PATTERN, '[birth_date]', $text);
+        return $this->applySpans($text, $spans);
     }
 
     /**
@@ -278,47 +295,179 @@ final class SensitiveContentDetector
             return '';
         }
 
-        if (!in_array(self::TYPE_PRIVATE_KEY, $allowed_categories, true)) {
-            $text = $this->replace('/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/s', '[REDACTED:PRIVATE_KEY]', $text);
+        $spans = [];
+        $this->collectSpans(
+            $spans,
+            self::PRIVATE_KEY_BLOCK_PATTERN,
+            $text,
+            in_array(self::TYPE_PRIVATE_KEY, $allowed_categories, true) ? null : '[REDACTED:PRIVATE_KEY]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::CONNECTION_STRING_PATTERN,
+            $text,
+            in_array(self::TYPE_CONNECTION_STRING, $allowed_categories, true) ? null : '[REDACTED:CONNECTION_STRING]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::PASSWORD_PATTERN,
+            $text,
+            in_array(self::TYPE_PASSWORD, $allowed_categories, true) ? null : '[REDACTED:PASSWORD]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::API_TOKEN_PATTERN,
+            $text,
+            in_array(self::TYPE_API_TOKEN, $allowed_categories, true) ? null : '[REDACTED:API_TOKEN]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::IBAN_PATTERN,
+            $text,
+            in_array(self::TYPE_IBAN, $allowed_categories, true) ? null : '[REDACTED:IBAN]',
+            self::isValidIban(...),
+        );
+        $this->collectSpans(
+            $spans,
+            self::NIR_PATTERN,
+            $text,
+            in_array(self::TYPE_NIR, $allowed_categories, true) ? null : '[REDACTED:NIR]',
+            self::isValidNir(...),
+        );
+        $this->collectSpans(
+            $spans,
+            self::CARD_PATTERN,
+            $text,
+            in_array(self::TYPE_CREDIT_CARD, $allowed_categories, true) ? null : '[REDACTED:CREDIT_CARD]',
+            self::isValidCardNumber(...),
+        );
+        $this->collectSpans(
+            $spans,
+            self::EMAIL_PATTERN,
+            $text,
+            in_array(self::TYPE_EMAIL, $allowed_categories, true) ? null : '[REDACTED:EMAIL]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::PHONE_PATTERN,
+            $text,
+            in_array(self::TYPE_PHONE, $allowed_categories, true) ? null : '[REDACTED:PHONE]',
+        );
+        $this->collectSpans(
+            $spans,
+            self::BIRTH_DATE_PATTERN,
+            $text,
+            in_array(self::TYPE_BIRTH_DATE, $allowed_categories, true) ? null : '[REDACTED:BIRTH_DATE]',
+        );
+
+        return $this->applySpans($text, $spans);
+    }
+
+    /**
+     * @param array<int, array{end: int, replacement: ?string}> $spans
+     * @param ?callable(string): bool                           $validator
+     */
+    private function collectSpans(
+        array &$spans,
+        string $pattern,
+        string $text,
+        ?string $replacement,
+        ?callable $validator = null,
+    ): void {
+        preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE);
+        if (!is_array($matches) || !is_array($matches[0] ?? null)) {
+            return;
         }
 
-        if (!in_array(self::TYPE_CONNECTION_STRING, $allowed_categories, true)) {
-            $text = $this->replace(self::CONNECTION_STRING_PATTERN, '[REDACTED:CONNECTION_STRING]', $text);
+        foreach ($matches[0] as $match) {
+            if (!is_array($match) || !is_string($match[0] ?? null) || !is_int($match[1] ?? null)) {
+                continue;
+            }
+
+            $matched = $match[0];
+            $start   = $match[1];
+            $end     = $start + strlen($matched);
+            if ($end <= $start) {
+                continue;
+            }
+
+            if ($validator !== null && !$validator($matched)) {
+                continue;
+            }
+
+            if (!$this->overlapsAnySpan($spans, $start, $end)) {
+                $spans[$start] = ['end' => $end, 'replacement' => $replacement];
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array{end: int, replacement: ?string}> $spans
+     */
+    private function collectLoginSpans(array &$spans, string $text): void
+    {
+        preg_match_all(self::LOGIN_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE);
+        if (!is_array($matches) || !is_array($matches[0] ?? null) || !is_array($matches[1] ?? null)) {
+            return;
         }
 
-        if (!in_array(self::TYPE_PASSWORD, $allowed_categories, true)) {
-            $text = $this->replace(self::PASSWORD_PATTERN, '[REDACTED:PASSWORD]', $text);
+        foreach ($matches[0] as $index => $match) {
+            $label_match = $matches[1][$index] ?? null;
+            if (
+                !is_array($match)
+                || !is_string($match[0] ?? null)
+                || !is_int($match[1] ?? null)
+                || !is_array($label_match)
+                || !is_string($label_match[0] ?? null)
+            ) {
+                continue;
+            }
+
+            $start = $match[1];
+            $end   = $start + strlen($match[0]);
+            if ($end > $start && !$this->overlapsAnySpan($spans, $start, $end)) {
+                $spans[$start] = ['end' => $end, 'replacement' => $label_match[0] . ' [login]'];
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array{end: int, replacement: ?string}> $spans
+     */
+    private function overlapsAnySpan(array $spans, int $start, int $end): bool
+    {
+        foreach ($spans as $existing_start => $existing) {
+            if ($start < $existing['end'] && $end > $existing_start) {
+                return true;
+            }
         }
 
-        if (!in_array(self::TYPE_API_TOKEN, $allowed_categories, true)) {
-            $text = $this->replace(self::API_TOKEN_PATTERN, '[REDACTED:API_TOKEN]', $text);
+        return false;
+    }
+
+    /**
+     * @param array<int, array{end: int, replacement: ?string}> $spans
+     */
+    private function applySpans(string $text, array $spans): string
+    {
+        if ($spans === []) {
+            return $text;
         }
 
-        if (!in_array(self::TYPE_IBAN, $allowed_categories, true)) {
-            $text = $this->replaceValid(self::IBAN_PATTERN, '[REDACTED:IBAN]', $text, self::isValidIban(...));
+        ksort($spans);
+        $result = '';
+        $cursor = 0;
+        foreach ($spans as $start => $span) {
+            if ($span['replacement'] === null) {
+                continue;
+            }
+
+            $result .= substr($text, $cursor, $start - $cursor);
+            $result .= $span['replacement'];
+            $cursor  = $span['end'];
         }
 
-        if (!in_array(self::TYPE_CREDIT_CARD, $allowed_categories, true)) {
-            $text = $this->replaceValid(self::CARD_PATTERN, '[REDACTED:CREDIT_CARD]', $text, self::isValidCardNumber(...));
-        }
-
-        if (!in_array(self::TYPE_NIR, $allowed_categories, true)) {
-            $text = $this->replaceValid(self::NIR_PATTERN, '[REDACTED:NIR]', $text, self::isValidNir(...));
-        }
-
-        if (!in_array(self::TYPE_EMAIL, $allowed_categories, true)) {
-            $text = $this->replace(self::EMAIL_PATTERN, '[REDACTED:EMAIL]', $text);
-        }
-
-        if (!in_array(self::TYPE_PHONE, $allowed_categories, true)) {
-            $text = $this->replace(self::PHONE_PATTERN, '[REDACTED:PHONE]', $text);
-        }
-
-        if (!in_array(self::TYPE_BIRTH_DATE, $allowed_categories, true)) {
-            $text = $this->replace(self::BIRTH_DATE_PATTERN, '[REDACTED:BIRTH_DATE]', $text);
-        }
-
-        return $text;
+        return $result . substr($text, $cursor);
     }
 
     private function replace(string $pattern, string $replacement, string $subject): string
@@ -364,8 +513,14 @@ final class SensitiveContentDetector
 
     public static function isValidIban(string $iban): bool
     {
-        $iban = strtoupper(str_replace(' ', '', $iban));
+        $iban = strtoupper(str_replace([' ', '-'], '', $iban));
         if (preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/', $iban) !== 1) {
+            return false;
+        }
+
+        // ISO 13616 check digits are always in [02, 98]; 00, 01 and 99 are invalid even if mod-97 == 1.
+        $check = (int) substr($iban, 2, 2);
+        if ($check < 2 || $check > 98) {
             return false;
         }
 
@@ -388,7 +543,12 @@ final class SensitiveContentDetector
     {
         $digits = (string) preg_replace('/\D/', '', $number);
         $length = strlen($digits);
-        if ($length < 13 || $length > 19 || count(array_unique(str_split($digits))) === 1) {
+        if (
+            $length < 13
+            || $length > 19
+            || count(array_unique(str_split($digits))) === 1
+            || preg_match(self::CARD_IIN_PATTERN, $digits) !== 1
+        ) {
             return false;
         }
 
@@ -416,7 +576,7 @@ final class SensitiveContentDetector
      */
     public static function isValidNir(string $nir): bool
     {
-        $clean = strtoupper((string) preg_replace('/\s+/', '', $nir));
+        $clean = strtoupper((string) preg_replace('/[\s-]+/', '', $nir));
         if (preg_match('/^[12]\d{2}(?:0[1-9]|1[0-2]|[2-9]\d)(?:\d{2}|2[AB])\d{6}\d{2}$/', $clean) !== 1) {
             return false;
         }

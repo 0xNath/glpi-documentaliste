@@ -41,6 +41,7 @@ use function Safe\file_get_contents;
 use function Safe\mb_convert_encoding;
 use function Safe\preg_match;
 use function Safe\preg_replace;
+use function Safe\preg_replace_callback;
 use function Safe\preg_split;
 
 /**
@@ -198,7 +199,7 @@ final class EmlExtractor implements ExtractorInterface
         int &$parts_seen,
     ): string {
         $delimiter = '--' . $boundary;
-        $raw_parts = explode($delimiter, $body);
+        $raw_parts = explode($delimiter, $body, self::MAX_PARTS + 2);
         // Drop preamble before first boundary.
         array_shift($raw_parts);
 
@@ -224,7 +225,7 @@ final class EmlExtractor implements ExtractorInterface
             [$part_headers, $part_body] = $this->splitMessage($trimmed);
             $part_mime = $this->parseMimeType($part_headers['content-type'] ?? 'text/plain');
             $extracted = $this->extractPartBody($part_headers, $part_body, $depth, $attachments, $parts_seen);
-            if ($extracted === '') {
+            if (trim($extracted) === '') {
                 continue;
             }
 
@@ -263,9 +264,13 @@ final class EmlExtractor implements ExtractorInterface
         if ($charset !== null && $charset !== '' && strcasecmp($charset, 'utf-8') !== 0) {
             $supported = array_map(strtolower(...), mb_list_encodings());
             if (in_array(strtolower($charset), $supported, true)) {
-                $converted = mb_convert_encoding($decoded, 'UTF-8', $charset);
-                if (is_string($converted)) {
-                    return $converted;
+                try {
+                    $converted = mb_convert_encoding($decoded, 'UTF-8', $charset);
+                    if (is_string($converted)) {
+                        return $converted;
+                    }
+                } catch (Throwable) {
+                    // Fall back to raw decoded bytes; TextNormalizer handles non-UTF-8 cleanup.
                 }
             }
         }
@@ -292,7 +297,21 @@ final class EmlExtractor implements ExtractorInterface
             return $value;
         }
 
+        // PHP 8.2's mb_decode_mimeheader() leaves RFC 2047 Q-encoding '_' untouched instead of
+        // converting it to space; normalize '_' to '=20' inside Q-encoded words first.
+        $normalized = preg_replace_callback(
+            '/=\?([^?\s]+)\?Q\?([^?\s]*)\?=/i',
+            static function (array $match): string {
+                $charset = is_string($match[1] ?? null) ? $match[1] : '';
+                $payload = is_string($match[2] ?? null) ? $match[2] : '';
+
+                return '=?' . $charset . '?Q?' . str_replace('_', '=20', $payload) . '?=';
+            },
+            $value,
+        );
+        $value   = is_string($normalized) ? $normalized : $value;
         $decoded = mb_decode_mimeheader($value);
+
         return $decoded !== '' ? $decoded : $value;
     }
 

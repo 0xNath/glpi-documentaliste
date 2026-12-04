@@ -56,9 +56,10 @@ final readonly class Analyzer
      * 1: initial version; 2: OCR + redaction before keyword extraction;
      * 3: redaction placeholders excluded from keywords;
      * 4: structured EML email extraction;
-     * 5: extended credential and GDPR/PII detection.
+     * 5: extended credential and GDPR/PII detection;
+     * 6: card IIN/BIN filtering, IBAN check-digit bounds, span-based redaction, EML hardening.
      */
-    public const VERSION = 5;
+    public const VERSION = 6;
 
     /**
      * @param list<int>    $excluded_entities

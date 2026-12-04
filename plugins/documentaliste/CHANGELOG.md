@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Hardened `SensitiveContentDetector`: validate payment-card IIN/BIN prefixes and lengths (eliminating Luhn false positives on Unix timestamps, SIRET numbers, ticket IDs, and IBAN digits), enforce ISO 13616 IBAN check-digit bounds (`02`–`98`) and dashed/lowercase IBAN & NIR inputs, and switch `redact()` / `redactDisallowed()` to single-pass byte-offset span replacement so overlapping secrets never corrupt each other or leak into allowed spans; bumped `Analyzer::VERSION` to 6.
+- Hardened `EmlExtractor`: cap `explode()` on MIME boundaries to `MAX_PARTS + 2`, fall back to `text/html` when a `multipart/alternative` `text/plain` part is whitespace-only, and guard charset conversion against malformed inputs.
+- Hardened `ComplianceEvent::neutralizeCsvCell()` against leading newlines and leading-whitespace formula injection (`" =CMD()"`, `"\n=CMD()"`, `"\t..."`, `"\r..."`).
+
 ### Added
 
 - 1-click **"Redact & submit"** (`ApprovalRequest::submitRedacted()` + `SensitiveContentDetector::redactDisallowed()`): lets users publish a redacted version (`[REDACTED:<TYPE>]` for disallowed categories only) directly on the ticket without waiting for admin approval.
