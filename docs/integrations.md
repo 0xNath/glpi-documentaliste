@@ -37,9 +37,16 @@ Lorsque le workflow de demande d'exception RGPD/secrets (`ApprovalRequest`) est 
 - Elle est **effacée immédiatement** (`NULL`) dès qu'un administrateur approuve ou rejette la demande.
 - **Sauvegarde** : assurez-vous que la clé `config/glpicrypt.key` de votre instance GLPI est sauvegardée avec la base de données (conformément aux bonnes pratiques GLPI) afin de pouvoir déchiffrer les demandes en attente après une restauration.
 
-## Intégration locale avec `glpi-hive`
+## Intégrations locales fail-open avec la Suite GLPI
 
-Lorsque `glpi-hive` est installé sur la même instance GLPI :
+`glpi-documentaliste` est conçu pour s'intégrer en mode **fail-open** (aucune dépendance obligatoire, aucune sortie réseau, aucun jeton) avec les autres composants de **`glpi-suite`** déployés sur la même instance GLPI :
 
-- `glpi-hive` consomme directement les classes PHP locales de `glpi-documentaliste` (`SensitiveContentDetector::redact()`, `Description::getForDocument()`), **sans aucun appel réseau ni jeton**.
-- Les descriptions synthétiques et catégories sensibles produites par `glpi-documentaliste` enrichissent le contexte local sans jamais exposer de secret brut.
+| Plugin / Composant | Version Suite | Mode d'intégration (fail-open) |
+|---|---|---|
+| **`glpi-hive`** | `v0.3.0` | Consomme directement les classes PHP locales de `glpi-documentaliste` (`SensitiveContentDetector::redact()`, `Description::getForDocument()`) sans aucun appel réseau ni jeton ; enrichit le contexte local sans jamais exposer de secret brut. |
+| **`glpi-warroom`** | `v0.2.0` | Les tickets et suivis liés aux incidents majeurs / war rooms bénéficient automatiquement du garde-fou synchrone `SecretGuard` et des descriptions synthétiques des pièces jointes (dégradation transparente si l'un des deux plugins est absent). |
+| **`glpi-chatbridge`** | `v0.2.0` | `SecretGuard` bloque ou caviarde en amont les secrets et données RGPD sur les tickets/suivis avant tout relais vers la messagerie externe ; les deux plugins restent totalement indépendants (fail-open). |
+| **`glpi-csat-pulse`** | `v0.2.0` | Complète le cycle de vie des tickets résolus en empêchant l'exposition de PII ou d'identifiants dans les tickets, solutions et pièces jointes, sans couplage fort. |
+| **`glpi-siem-bridge`** | `v0.2.0` | Les équipes DPO/RSSI peuvent corréler la télémétrie d'audit GLPI avec les compteurs agrégés sans donnée brute du tableau de bord conformité (`ComplianceEvent` / export CSV neutralisé contre l'injection de formules). |
+| **`glpi-realtime`** | `v0.10.0` | Les mises à jour temps réel des tickets restent protégées par les hooks synchrones `pre_item_add` / `pre_item_update` de `SecretGuard`, tandis que l'OCR et l'extraction lourde s'exécutent de façon asynchrone via `Description::cronAnalyze` sans ralentir la diffusion temps réel. |
+| **`glpi-suite`** | Meta-suite | Déployable de façon autonome ou au sein du bundle complet `glpi-suite` : `glpi-documentaliste` n'impose aucune dépendance dure et préserve intégralement sa garantie zéro sortie réseau. |

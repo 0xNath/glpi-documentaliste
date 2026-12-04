@@ -45,6 +45,7 @@ make check-all                                 # lint, style, rector, en-têtes,
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) : flux, composants, table, API pour les autres plugins
-- [docs/integrations.md](docs/integrations.md) : prérequis (Tesseract OCR, `glpicrypt.key`), garantie zéro sortie réseau et intégration locale avec `glpi-hive`
+- [docs/integrations.md](docs/integrations.md) : prérequis (Tesseract OCR, `glpicrypt.key`), garantie zéro sortie réseau et intégrations fail-open avec la Suite GLPI
+- [plugins/documentaliste/CHANGELOG.md](plugins/documentaliste/CHANGELOG.md) : journal des changements (`v0.1.0`)
 - [docs/roadmap.md](docs/roadmap.md) : jalons suivants (configuration, PDF/OCR, IA, notifications, blocage)
 - [CLAUDE.md](CLAUDE.md) : conventions du projet (également lues par Claude Code)

@@ -15,10 +15,10 @@
          <fr>Analyse chaque document ajouté dans GLPI, stocke une description synthétique, des mots-clés et les catégories de contenu sensible détectées, et les expose au moteur de recherche, aux notifications et aux autres plugins.</fr>
       </long>
    </description>
-   <homepage>TODO</homepage>
-   <download>TODO</download>
-   <issues>TODO</issues>
-   <readme>TODO</readme>
+   <homepage>https://github.com/0xNath/glpi-documentaliste</homepage>
+   <download>https://github.com/0xNath/glpi-documentaliste/releases</download>
+   <issues>https://github.com/0xNath/glpi-documentaliste/issues</issues>
+   <readme>https://github.com/0xNath/glpi-documentaliste/blob/master/README.md</readme>
    <authors>
       <!-- Add as many author tag you want -->
       <author>Documentaliste plugin team</author>
@@ -26,7 +26,7 @@
    <versions>
       <!-- Add as many version tag you want -->
       <version>
-         <num>0.6.0</num>
+         <num>0.1.0</num>
          <!-- Add as many compatibility tag you want -->
          <compatibility>~11.0.0</compatibility>
          <compatibility>~12.0.0</compatibility>
