@@ -198,7 +198,7 @@ final class EmlExtractor implements ExtractorInterface
         int &$parts_seen,
     ): string {
         $delimiter = '--' . $boundary;
-        $raw_parts = explode($delimiter, $body);
+        $raw_parts = explode($delimiter, $body, self::MAX_PARTS + 2);
         // Drop preamble before first boundary.
         array_shift($raw_parts);
 
@@ -224,7 +224,7 @@ final class EmlExtractor implements ExtractorInterface
             [$part_headers, $part_body] = $this->splitMessage($trimmed);
             $part_mime = $this->parseMimeType($part_headers['content-type'] ?? 'text/plain');
             $extracted = $this->extractPartBody($part_headers, $part_body, $depth, $attachments, $parts_seen);
-            if ($extracted === '') {
+            if (trim($extracted) === '') {
                 continue;
             }
 
@@ -263,9 +263,13 @@ final class EmlExtractor implements ExtractorInterface
         if ($charset !== null && $charset !== '' && strcasecmp($charset, 'utf-8') !== 0) {
             $supported = array_map(strtolower(...), mb_list_encodings());
             if (in_array(strtolower($charset), $supported, true)) {
-                $converted = mb_convert_encoding($decoded, 'UTF-8', $charset);
-                if (is_string($converted)) {
-                    return $converted;
+                try {
+                    $converted = mb_convert_encoding($decoded, 'UTF-8', $charset);
+                    if (is_string($converted)) {
+                        return $converted;
+                    }
+                } catch (Throwable) {
+                    // Fall back to raw decoded bytes; TextNormalizer handles non-UTF-8 cleanup.
                 }
             }
         }

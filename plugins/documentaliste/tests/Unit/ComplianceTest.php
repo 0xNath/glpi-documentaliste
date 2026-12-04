@@ -66,6 +66,11 @@ final class ComplianceTest extends GLPITestCase
         $this->assertSame("'+1+1", ComplianceEvent::neutralizeCsvCell('+1+1'));
         $this->assertSame("'-1", ComplianceEvent::neutralizeCsvCell('-1'));
         $this->assertSame("'@SUM(A1)", ComplianceEvent::neutralizeCsvCell('@SUM(A1)'));
+        $this->assertSame("'\t=CMD()", ComplianceEvent::neutralizeCsvCell("\t=CMD()"));
+        $this->assertSame("'\r=CMD()", ComplianceEvent::neutralizeCsvCell("\r=CMD()"));
+        $this->assertSame("'\n=CMD()", ComplianceEvent::neutralizeCsvCell("\n=CMD()"));
+        $this->assertSame("'  =CMD()", ComplianceEvent::neutralizeCsvCell('  =CMD()'));
+        $this->assertSame('', ComplianceEvent::neutralizeCsvCell(''));
         $this->assertSame('Root entity', ComplianceEvent::neutralizeCsvCell('Root entity'));
     }
 }

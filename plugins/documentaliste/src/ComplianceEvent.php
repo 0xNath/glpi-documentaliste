@@ -298,7 +298,15 @@ final class ComplianceEvent extends CommonDBTM
 
     public static function neutralizeCsvCell(string $value): string
     {
-        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($value === '') {
+            return '';
+        }
+
+        $trimmed = ltrim($value, " \t\r\n\0\x0B");
+        if (
+            in_array($value[0], ['=', '+', '-', '@', "\t", "\r", "\n"], true)
+            || ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@'], true))
+        ) {
             return "'" . $value;
         }
 
