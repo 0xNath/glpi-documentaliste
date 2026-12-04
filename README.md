@@ -14,9 +14,15 @@ pour la recherche, les notifications et d'autres plugins.
 
 Prérequis sur un serveur de production : `apt install tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng` (optionnel : sans lui, les images ne sont pas lues).
 
-| | |
+## Captures d'écran (GLPI 12)
+
+| Configuration OCR & détection locale | Description automatique d'un document (Tesseract OCR) |
 |---|---|
-| ![Blocage local RGPD/secrets avec masquage automatique et analyse OCR](docs/img/secret-guard-redaction.png) | ![Tableau de bord conformité DPO / RSSI avec export CSV sans donnée brute](docs/img/dpo-compliance-dashboard.png) |
+| ![Configuration Documentaliste dans GLPI 12](docs/img/config.png) | ![Onglet Description de document avec OCR local et détection de mot de passe](docs/img/document-description.png) |
+
+| Blocage temps réel sur ticket (RGPD / secrets) | Tableau de bord conformité DPO / RSSI |
+|---|---|
+| ![Blocage synchrone sur création de ticket avec mot de passe et IBAN](docs/img/secret-guard-block.png) | ![Tableau de bord conformité DPO / RSSI avec export CSV sans donnée brute](docs/img/dpo-compliance-dashboard.png) |
 
 ## Démarrage rapide
 
