@@ -14,6 +14,10 @@ pour la recherche, les notifications et d'autres plugins.
 
 Prérequis sur un serveur de production : `apt install tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng` (optionnel : sans lui, les images ne sont pas lues).
 
+| | |
+|---|---|
+| ![Blocage local RGPD/secrets avec masquage automatique et analyse OCR](docs/img/secret-guard-redaction.png) | ![Tableau de bord conformité DPO / RSSI avec export CSV sans donnée brute](docs/img/dpo-compliance-dashboard.png) |
+
 ## Démarrage rapide
 
 Prérequis : Podman + podman-compose (ou Docker : ajouter `COMPOSE_BIN="docker compose"` aux commandes `make`).
