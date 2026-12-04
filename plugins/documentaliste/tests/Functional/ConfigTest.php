@@ -37,18 +37,35 @@ use Document;
 use Glpi\Plugin\Hooks;
 use Glpi\Tests\DbTestCase;
 use GlpiPlugin\Documentaliste\Analyzer;
+use GlpiPlugin\Documentaliste\ComplianceEvent;
 use GlpiPlugin\Documentaliste\Config as PluginConfig;
 use GlpiPlugin\Documentaliste\Describer\LocalDescriber;
 use GlpiPlugin\Documentaliste\Description;
+use GlpiPlugin\Documentaliste\Ocr\TesseractOcr;
 
 final class ConfigTest extends DbTestCase
 {
-    public function testConfigPageHookIsRegistered(): void
+    public function testConfigPageAndComplianceHooksAreRegistered(): void
     {
         /** @var array<string, array<string, mixed>> $PLUGIN_HOOKS */
         global $PLUGIN_HOOKS;
 
         $this->assertSame('front/config.form.php', $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['documentaliste'] ?? null);
+        $this->assertSame(
+            ['admin' => ComplianceEvent::class],
+            $PLUGIN_HOOKS[Hooks::MENU_TOADD]['documentaliste'] ?? null,
+        );
+        $this->assertArrayHasKey(
+            'front/compliance.php',
+            is_array($PLUGIN_HOOKS[Hooks::STATS]['documentaliste'] ?? null)
+                ? $PLUGIN_HOOKS[Hooks::STATS]['documentaliste']
+                : [],
+        );
+
+        $this->login();
+        $menu = ComplianceEvent::getMenuContent();
+        $this->assertSame('/plugins/documentaliste/front/compliance.php', $menu['page'] ?? null);
+        $this->assertSame(ComplianceEvent::getIcon(), $menu['icon'] ?? null);
     }
 
     public function testConfigUpdatePersistsAndReadsBack(): void
@@ -129,6 +146,21 @@ final class ConfigTest extends DbTestCase
         $this->assertStringContainsString('plugin:documentaliste', $html);
         $this->assertStringContainsString('max_file_size_mb', $html);
         $this->assertStringContainsString('excluded_mime_types', $html);
+        // Compliance / statistics shortcut button is rendered.
+        $this->assertStringContainsString('/plugins/documentaliste/front/compliance.php', $html);
+        // Native GLPI Select2 multi-dropdown replaces raw <select multiple size="5">.
+        $this->assertStringContainsString("name='excluded_entities[]'", $html);
+        $this->assertStringContainsString('dropdown_excluded_entities', $html);
+        $this->assertStringNotContainsString('size="5"', $html);
+        // Explicit Tesseract detection status row.
+        $this->assertStringContainsString('OCR engine (Tesseract)', $html);
+        $binary = TesseractOcr::getBinaryPath();
+        if ($binary !== null) {
+            $this->assertStringContainsString('Detected', $html);
+            $this->assertStringContainsString($binary, $html);
+        } else {
+            $this->assertStringContainsString('Not detected', $html);
+        }
     }
 
     private function createTextDocument(string $contents, int $entity_id): Document

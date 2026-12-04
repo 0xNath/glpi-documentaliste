@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- **Compliance / statistics navigation**: exposed `front/compliance.php` in GLPI's **Administration** menu (`Hooks::MENU_TOADD` + `ComplianceEvent::getMenuContent()`), in **Assistance > Statistics** (`Hooks::STATS`), and via a direct shortcut button in the Documentaliste configuration header.
+- **Explicit Tesseract OCR status**: added a dedicated **OCR engine (Tesseract)** status row on the configuration tab showing a clear **Detected** badge (binary path, version, installed language count) or **Not detected** badge (searched directories and installation hint), backed by `TesseractOcr::getBinaryPath()` and `TesseractOcr::getSearchDirs()`.
+- **Full-text search on redacted extracted text (`Analyzer::VERSION = 7`)**:
+  - Added `extracted_text` (`mediumtext`) column on `glpi_plugin_documentaliste_descriptions` storing the redacted extracted text (bounded to 256 KiB UTF-8, with all detected secrets, logins, and GDPR/PII values redacted before storage).
+  - Exposed the **Extracted text** (`SO_EXTRACTED_TEXT = 97106`) search option on `Document`, allowing arbitrary substring search across OCR images and parsed documents from GLPI's web interface (*Management > Documents*).
+  - Added a collapsible redacted extracted text preview in the **Document description** tab.
+
+### Changed
+
+- **Excluded entities selector**: replaced the raw HTML `<select multiple size="5">` in the plugin configuration tab with GLPI's native Select2 multi-dropdown (`Dropdown::showFromArray(..., ['multiple' => true])`).
+
 ## [0.1.0] - 2026-12-04
 
 First pre-production release covering Milestones 1 through 6, with full GLPI 11.0.x (PHP >= 8.2) and GLPI 12.0.x (PHP >= 8.3) support and enforced zero network egress.

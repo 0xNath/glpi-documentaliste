@@ -32,6 +32,7 @@
 
 namespace GlpiPlugin\Documentaliste;
 
+use ArrayAccess;
 use CommonDBTM;
 use DBConnection;
 use DBmysql;
@@ -72,6 +73,8 @@ final class ComplianceEvent extends CommonDBTM
         self::ACTION_REJECTED,
     ];
 
+    public const DASHBOARD_PATH = '/plugins/documentaliste/front/compliance.php';
+
     public static function getTable($classname = null): string
     {
         return 'glpi_plugin_documentaliste_compliance';
@@ -85,6 +88,48 @@ final class ComplianceEvent extends CommonDBTM
     public static function getTypeName($nb = 0): string
     {
         return __('DPO / RSSI compliance dashboard', 'documentaliste');
+    }
+
+    public static function getIcon(): string
+    {
+        return 'ti ti-shield-check';
+    }
+
+    public static function getDashboardUrl(bool $full = true): string
+    {
+        if (!$full) {
+            return self::DASHBOARD_PATH;
+        }
+
+        /** @var array<string, mixed>|ArrayAccess<string, mixed> $CFG_GLPI */
+        global $CFG_GLPI;
+
+        $root = $CFG_GLPI['root_doc'] ?? '';
+
+        return (is_string($root) ? $root : '') . self::DASHBOARD_PATH;
+    }
+
+    /**
+     * Expose the compliance / statistics dashboard in GLPI's Administration menu.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getMenuContent(): array
+    {
+        if (!self::canView()) {
+            return [];
+        }
+
+        $page = self::getDashboardUrl(false);
+
+        return [
+            'title' => self::getTypeName(1),
+            'page'  => $page,
+            'icon'  => self::getIcon(),
+            'links' => [
+                'search' => $page,
+            ],
+        ];
     }
 
     /**

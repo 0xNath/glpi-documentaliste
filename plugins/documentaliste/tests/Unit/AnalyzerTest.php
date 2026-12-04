@@ -68,7 +68,10 @@ final class AnalyzerTest extends GLPITestCase
         $this->assertSame([SensitiveContentDetector::TYPE_PASSWORD], $result->detected_types);
         $this->assertSame(SensitiveContentDetector::LEVEL_SECRET, $result->sensitivity);
         $this->assertSame('serveur', $result->keywords[0]);
-        $this->assertSecretNotLeaked('Tr0ub4dor&3', $result->summary, $result->keywords);
+        $this->assertNotNull($result->extracted_text);
+        $this->assertStringContainsString('Serveur de fichiers', $result->extracted_text);
+        $this->assertStringContainsString('[password]', $result->extracted_text);
+        $this->assertSecretNotLeaked('Tr0ub4dor&3', $result->summary, $result->keywords, $result->extracted_text);
     }
 
     public function testDocx(): void
@@ -104,7 +107,28 @@ final class AnalyzerTest extends GLPITestCase
         $this->assertSame(Description::STATUS_DONE, $result->status);
         $this->assertSame([SensitiveContentDetector::TYPE_IBAN], $result->detected_types);
         $this->assertSame(SensitiveContentDetector::LEVEL_PERSONAL, $result->sensitivity);
-        $this->assertSecretNotLeaked('3000 6000', $result->summary, $result->keywords);
+        $this->assertNotNull($result->extracted_text);
+        $this->assertStringContainsString('Fournisseur', $result->extracted_text);
+        $this->assertSecretNotLeaked('3000 6000', $result->summary, $result->keywords, $result->extracted_text);
+    }
+
+    public function testExtractedTextPreservesArbitraryTokensAndTruncatesSafely(): void
+    {
+        $path = $this->tmpFile(
+            'txt',
+            "Incident ERR_4291 sur SRV-DB09 en zone DMZ (TCP 443)\n"
+            . str_repeat('é', LocalDescriber::MAX_EXTRACTED_TEXT_BYTES),
+        );
+
+        $result = Analyzer::createDefault()->analyzeFile($path, 'log.txt', 'text/plain');
+
+        $this->assertSame(Description::STATUS_DONE, $result->status);
+        $this->assertNotNull($result->extracted_text);
+        $this->assertStringContainsString('ERR_4291', $result->extracted_text);
+        $this->assertStringContainsString('SRV-DB09', $result->extracted_text);
+        $this->assertStringContainsString('DMZ', $result->extracted_text);
+        $this->assertLessThanOrEqual(LocalDescriber::MAX_EXTRACTED_TEXT_BYTES, strlen($result->extracted_text));
+        $this->assertTrue(mb_check_encoding($result->extracted_text, 'UTF-8'));
     }
 
     public function testImage(): void
@@ -179,9 +203,12 @@ final class AnalyzerTest extends GLPITestCase
     /**
      * @param list<string> $keywords
      */
-    private function assertSecretNotLeaked(string $secret, string $summary, array $keywords): void
+    private function assertSecretNotLeaked(string $secret, string $summary, array $keywords, ?string $extracted_text = null): void
     {
         $this->assertStringNotContainsString($secret, $summary);
         $this->assertStringNotContainsString($secret, implode(' ', $keywords));
+        if ($extracted_text !== null) {
+            $this->assertStringNotContainsString($secret, $extracted_text);
+        }
     }
 }

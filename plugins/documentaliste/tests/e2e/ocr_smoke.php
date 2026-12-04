@@ -99,12 +99,13 @@ if ($mode === 'verify') {
     }
 
     $fields = $description->fields;
-    $stored = mb_strtolower(implode(' ', [$fields['summary'], $fields['keywords'], $fields['error_message']]));
+    $stored = mb_strtolower(implode(' ', [$fields['summary'], $fields['keywords'], $fields['extracted_text'], $fields['error_message']]));
     $checks = [
         'analysis done (status: ' . $fields['status'] . ', error: ' . $fields['error_message'] . ')' => $description->isDone(),
         'OCR used (model: ' . $fields['model'] . ')' => str_starts_with((string) $fields['model'], 'tesseract'),
         'password detected' => in_array(SensitiveContentDetector::TYPE_PASSWORD, $description->getDetectedTypes(), true),
         'text recognized' => in_array('serveur', $description->getKeywords(), true),
+        'full redacted OCR text stored' => str_contains((string) $fields['extracted_text'], 'Connexion au serveur de fichiers'),
         'no fragment of the secret or login stored' => preg_match('/ete2026|paris|jdupont/', $stored) === 0,
     ];
 

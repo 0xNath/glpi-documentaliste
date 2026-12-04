@@ -87,10 +87,12 @@ final class ProfileRightsTest extends DbTestCase
 
         $this->assertTrue($displayed);
         $this->assertStringContainsString('imprimante', $html);
+        $this->assertStringContainsString('[redacted]', $html);
         $this->assertStringNotContainsString(SensitiveContentDetector::TYPE_PASSWORD, $html);
 
         $search_ids = array_column(Description::getSearchOptionsForDocument(), 'id');
         $this->assertContains(Description::SO_SUMMARY, $search_ids);
+        $this->assertContains(Description::SO_EXTRACTED_TEXT, $search_ids);
         $this->assertNotContains(Description::SO_SENSITIVITY, $search_ids);
         $this->assertNotContains(Description::SO_DETECTED, $search_ids);
 

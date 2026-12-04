@@ -57,9 +57,10 @@ final readonly class Analyzer
      * 3: redaction placeholders excluded from keywords;
      * 4: structured EML email extraction;
      * 5: extended credential and GDPR/PII detection;
-     * 6: card IIN/BIN filtering, IBAN check-digit bounds, span-based redaction, EML hardening.
+     * 6: card IIN/BIN filtering, IBAN check-digit bounds, span-based redaction, EML hardening;
+     * 7: store redacted extracted_text for full-text Document search.
      */
-    public const VERSION = 6;
+    public const VERSION = 7;
 
     /**
      * @param list<int>    $excluded_entities

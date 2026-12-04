@@ -29,8 +29,14 @@
  #}
 
 <form method="post" action="{{ action }}" class="card">
-   <div class="card-header">
-      <h3 class="card-title">{{ __('Documentaliste configuration', 'documentaliste') }}</h3>
+   <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="card-title mb-0">{{ __('Documentaliste configuration', 'documentaliste') }}</h3>
+      {% if compliance_url is not empty %}
+         <a href="{{ compliance_url }}" class="btn btn-sm btn-outline-primary">
+            <i class="ti ti-shield-check me-1"></i>
+            {{ __('DPO / RSSI compliance dashboard', 'documentaliste') }}
+         </a>
+      {% endif %}
    </div>
 
    <div class="card-body">
@@ -67,18 +73,16 @@
       </div>
 
       <div class="mb-3 row">
-         <label for="documentaliste-excluded-entities" class="col-sm-3 col-form-label">
+         <label class="col-sm-3 col-form-label">
             {{ __('Excluded entities', 'documentaliste') }}
          </label>
          <div class="col-sm-9">
-            <select id="documentaliste-excluded-entities" name="excluded_entities[]"
-                    class="form-select" multiple size="5" {% if not can_edit %}disabled{% endif %}>
-               {% for entity_id, entity_name in entities %}
-                  <option value="{{ entity_id }}" {% if entity_id in config.excluded_entities %}selected{% endif %}>
-                     {{ entity_name }}
-                  </option>
-               {% endfor %}
-            </select>
+            {% do call('Dropdown::showFromArray', ['excluded_entities', entities, {
+               'multiple': true,
+               'values': config.excluded_entities,
+               'width': '100%',
+               'disabled': not can_edit,
+            }]) %}
             <div class="form-text">{{ __('Documents in selected entities are not analyzed.', 'documentaliste') }}</div>
          </div>
       </div>
@@ -98,19 +102,62 @@
 
       <div class="mb-3 row">
          <label class="col-sm-3 col-form-label">
+            {{ __('OCR engine (Tesseract)', 'documentaliste') }}
+         </label>
+         <div class="col-sm-9">
+            {% if tesseract_detected %}
+               <div class="d-flex flex-wrap align-items-center gap-2 pt-1">
+                  <span class="badge bg-green-lt">
+                     <i class="ti ti-circle-check me-1"></i>
+                     {{ __('Detected', 'documentaliste') }}
+                  </span>
+                  <span>
+                     <code>{{ tesseract_binary }}</code>
+                     {% if tesseract_version is not empty %}
+                        — {{ __('version %s', 'documentaliste')|format(tesseract_version) }}
+                     {% endif %}
+                     — {{ __('%d language pack(s) available', 'documentaliste')|format(available_ocr_languages|length) }}
+                  </span>
+               </div>
+            {% else %}
+               <div class="d-flex flex-wrap align-items-center gap-2 pt-1 mb-2">
+                  <span class="badge bg-red-lt">
+                     <i class="ti ti-circle-x me-1"></i>
+                     {{ __('Not detected', 'documentaliste') }}
+                  </span>
+                  <span class="text-muted">
+                     {{ __('Image OCR is unavailable until Tesseract is installed on the GLPI server.', 'documentaliste') }}
+                  </span>
+               </div>
+               <div class="alert alert-warning mb-0">
+                  <div>
+                     {{ __('Searched directories:', 'documentaliste') }}
+                     <code>{{ tesseract_search_dirs|join(', ') }}</code>
+                  </div>
+                  <div class="mt-1">
+                     {{ __('Install example (Debian/Ubuntu):', 'documentaliste') }}
+                     <code>apt install tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng</code>
+                  </div>
+               </div>
+            {% endif %}
+         </div>
+      </div>
+
+      <div class="mb-3 row">
+         <label class="col-sm-3 col-form-label">
             {{ __('OCR languages', 'documentaliste') }}
          </label>
          <div class="col-sm-9">
-            {% if tesseract_version is null %}
-               <div class="alert alert-warning mb-0">
-                  {{ __('Tesseract is not installed on this server. Image OCR is unavailable.', 'documentaliste') }}
+            {% if not tesseract_detected %}
+               <div class="form-text mt-1">
+                  {{ __('Install Tesseract to enable language selection.', 'documentaliste') }}
                </div>
             {% elseif available_ocr_languages is empty %}
                <div class="alert alert-warning mb-0">
-                  {{ __('Tesseract is installed, but no language packs were found.', 'documentaliste') }}
+                  {{ __('Tesseract is installed, but no language packs were found. Install language packs (e.g. tesseract-ocr-fra, tesseract-ocr-eng).', 'documentaliste') }}
                </div>
             {% else %}
-               <div class="d-flex flex-wrap gap-3">
+               <div class="d-flex flex-wrap gap-3 pt-1">
                   {% for lang in available_ocr_languages %}
                      <label class="form-check form-check-inline">
                         <input class="form-check-input" type="checkbox" name="ocr_languages[]"
@@ -122,7 +169,7 @@
                   {% endfor %}
                </div>
                <div class="form-text">
-                  {{ __('Detected Tesseract version: %s. Leave all unchecked to disable OCR.', 'documentaliste')|format(tesseract_version) }}
+                  {{ __('Leave all unchecked to disable OCR.', 'documentaliste') }}
                </div>
             {% endif %}
          </div>
