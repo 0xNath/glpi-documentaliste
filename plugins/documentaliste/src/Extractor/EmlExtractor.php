@@ -41,6 +41,7 @@ use function Safe\file_get_contents;
 use function Safe\mb_convert_encoding;
 use function Safe\preg_match;
 use function Safe\preg_replace;
+use function Safe\preg_replace_callback;
 use function Safe\preg_split;
 
 /**
@@ -296,7 +297,21 @@ final class EmlExtractor implements ExtractorInterface
             return $value;
         }
 
+        // PHP 8.2's mb_decode_mimeheader() leaves RFC 2047 Q-encoding '_' untouched instead of
+        // converting it to space; normalize '_' to '=20' inside Q-encoded words first.
+        $normalized = preg_replace_callback(
+            '/=\?([^?\s]+)\?Q\?([^?\s]*)\?=/i',
+            static function (array $match): string {
+                $charset = is_string($match[1] ?? null) ? $match[1] : '';
+                $payload = is_string($match[2] ?? null) ? $match[2] : '';
+
+                return '=?' . $charset . '?Q?' . str_replace('_', '=20', $payload) . '?=';
+            },
+            $value,
+        );
+        $value   = is_string($normalized) ? $normalized : $value;
         $decoded = mb_decode_mimeheader($value);
+
         return $decoded !== '' ? $decoded : $value;
     }
 
