@@ -45,6 +45,7 @@ use Throwable;
 
 use function Safe\filesize;
 use function Safe\json_decode;
+use function Safe\preg_replace;
 
 /**
  * Synthetic description of a GLPI document (one row per document).
@@ -529,11 +530,17 @@ class Description extends CommonDBTM
 
         $description          = self::getForDocument((int) $item->getID());
         $can_view_sensitivity = self::canViewSensitivity();
+        $extracted_text       = $description instanceof self ? Fields::nullableString($description->fields, 'extracted_text') : null;
+        if (!$can_view_sensitivity && $extracted_text !== null) {
+            // Hide sensitive category names ([password], [iban]...) from users lacking RIGHT_SENSITIVITY.
+            $neutralized    = preg_replace('/\[[a-z_]+\]/', '[redacted]', $extracted_text);
+            $extracted_text = is_string($neutralized) ? $neutralized : $extracted_text;
+        }
 
         TemplateRenderer::getInstance()->display('@documentaliste/description_tab.html.twig', [
             'description'          => $description,
             'keywords'             => $description?->getKeywords() ?? [],
-            'extracted_text'       => $description instanceof self ? Fields::nullableString($description->fields, 'extracted_text') : null,
+            'extracted_text'       => $extracted_text,
             'can_view_sensitivity' => $can_view_sensitivity,
             'detected_types'       => $can_view_sensitivity ? ($description?->getDetectedTypes() ?? []) : [],
         ]);

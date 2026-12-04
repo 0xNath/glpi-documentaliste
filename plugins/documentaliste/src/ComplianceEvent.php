@@ -32,6 +32,7 @@
 
 namespace GlpiPlugin\Documentaliste;
 
+use ArrayAccess;
 use CommonDBTM;
 use DBConnection;
 use DBmysql;
@@ -100,10 +101,12 @@ final class ComplianceEvent extends CommonDBTM
             return self::DASHBOARD_PATH;
         }
 
-        /** @var array<string, mixed> $CFG_GLPI */
+        /** @var array<string, mixed>|ArrayAccess<string, mixed> $CFG_GLPI */
         global $CFG_GLPI;
 
-        return Fields::string($CFG_GLPI, 'root_doc') . self::DASHBOARD_PATH;
+        $root = $CFG_GLPI['root_doc'] ?? '';
+
+        return (is_string($root) ? $root : '') . self::DASHBOARD_PATH;
     }
 
     /**
